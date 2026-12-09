@@ -1,0 +1,69 @@
+{
+  "name": "italy-map",
+  "version": "0.0.1",
+  "description": "Interactive React map of Italy with hierarchical territory selection, themes, and points.",
+  "license": "MIT",
+  "keywords": [
+    "react",
+    "italy",
+    "map",
+    "maplibre",
+    "geojson",
+    "regions",
+    "provinces",
+    "comuni",
+    "typescript"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yakhina/italy-map.git",
+    "directory": "packages/italy-map"
+  },
+  "homepage": "https://github.com/yakhina/italy-map/tree/main/packages/italy-map#readme",
+  "bugs": {
+    "url": "https://github.com/yakhina/italy-map/issues"
+  },
+  "type": "module",
+  "main": "./dist/italy-map.js",
+  "module": "./dist/italy-map.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/italy-map.js"
+    },
+    "./themes": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/italy-map.js"
+    },
+    "./themes.css": "./dist/themes.css",
+    "./theme": {
+      "types": "./dist/themes/theme.d.ts",
+      "import": "./dist/theme.js"
+    },
+    "./style.css": "./dist/italy-map.css",
+    "./assets/*": "./dist/assets/*"
+  },
+  "files": [
+    "dist",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "scripts": {
+    "build": "node scripts/generate-geography-assets.mjs && vite build && node scripts/generate-theme-tokens.mjs && tsc -p tsconfig.json && node scripts/copy-runtime-assets.mjs",
+    "lint": "oxlint *.ts *.tsx tests",
+    "prepack": "npm run build",
+    "pretest": "node scripts/generate-geography-assets.mjs",
+    "test": "vitest run",
+    "test:package": "node scripts/test-package.mjs"
+  },
+  "peerDependencies": {
+    "react": ">=19.0.0",
+    "react-dom": ">=19.0.0"
+  },
+  "dependencies": {
+    "maplibre-gl": "^6.19.0"
+  }
+}

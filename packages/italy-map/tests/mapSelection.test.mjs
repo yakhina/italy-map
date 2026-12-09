@@ -1,0 +1,679 @@
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, test, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  map: null,
+  hits: {},
+  provinces: null,
+  communes: null,
+  zoom: 4,
+  projected: { x: 10, y: 10 },
+  mapInstances: 0,
+  failMapConstruction: false,
+  observer: null,
+  setError: null,
+  requestSignals: [],
+  loadRegionalProvinces: null,
+  loadCommunesForProvince: null,
+}));
+
+vi.mock("maplibre-gl", () => {
+  class FakeMap {
+    constructor(options) {
+      if (mocks.failMapConstruction) throw new Error("constructor failure");
+      mocks.mapInstances += 1;
+      this.options = options;
+      this.handlers = new globalThis.Map();
+      this.sources = new globalThis.Map();
+      this.layers = new globalThis.Map();
+      this.flyToCalls = [];
+      this.fitBoundsCalls = [];
+      this.setStyleCalls = [];
+      this.controls = [];
+      this.container = options.container;
+      this.canvas = {
+        style: {},
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      };
+      this.getStyle = () => ({ sources: {} });
+      this.getCenter = () => ({ distanceTo: () => 1 });
+      this.getZoom = () => mocks.zoom;
+      this.dragPan = handler();
+      this.scrollZoom = handler();
+      this.boxZoom = handler();
+      this.dragRotate = handler();
+      this.keyboard = handler();
+      this.doubleClickZoom = handler();
+      this.touchZoomRotate = handler();
+      this.touchPitch = handler();
+      mocks.map = this;
+      queueMicrotask(() => this.fire("style.load"));
+    }
+
+    on(name, callback) {
+      const callbacks = this.handlers.get(name) ?? new Set();
+      callbacks.add(callback);
+      this.handlers.set(name, callbacks);
+      return this;
+    }
+
+    off(name, callback) {
+      this.handlers.get(name)?.delete(callback);
+      return this;
+    }
+
+    fire(name, event = {}) {
+      for (const callback of this.handlers.get(name) ?? []) callback(event);
+    }
+
+    getCanvas() { return this.canvas; }
+    getContainer() { return this.container; }
+    getLayer(id) { return this.layers.get(id); }
+    getSource(id) { return this.sources.get(id); }
+    getStyle() { return { sources: {} }; }
+    getCenter() { return { distanceTo: () => 1 }; }
+    getZoom() { return mocks.zoom; }
+    resize() {}
+    project() { return mocks.projected; }
+    cameraForBounds() { return { zoom: 5, center: { lng: 12, lat: 42 } }; }
+    fitBounds(bounds, options) { this.fitBoundsCalls.push({ bounds, options }); }
+    flyTo(options) { this.flyToCalls.push(options); }
+    setStyle(style, options) {
+      this.setStyleCalls.push({ style, options });
+      this.sources.clear();
+      this.layers.clear();
+      queueMicrotask(() => this.fire("style.load"));
+    }
+    setPaintProperty() {}
+    setLayoutProperty() {}
+    moveLayer() {}
+    addControl(control) { this.controls.push(control); }
+    removeControl(control) { this.controls = this.controls.filter(item => item !== control); }
+    remove() { this.removed = true; }
+
+    addSource(id, spec) {
+      const source = { data: spec.data, setData(data) { this.data = data; } };
+      this.sources.set(id, source);
+    }
+
+    addLayer(layer) { this.layers.set(layer.id, layer); }
+
+    queryRenderedFeatures(_point, options) {
+      return mocks.hits[options.layers[0]] ?? [];
+    }
+  }
+
+  function handler() {
+    return { enable: vi.fn(), disable: vi.fn() };
+  }
+
+  class FakeControl {
+    constructor(options) { this.options = options; }
+  }
+
+  return {
+    AttributionControl: FakeControl,
+    LogoControl: FakeControl,
+    LngLat: { convert: value => value },
+    Map: FakeMap,
+    setWorkerUrl: vi.fn(),
+  };
+});
+
+vi.mock("../assets/italy-country.geojson?url", () => ({ default: "/country.geojson" }));
+vi.mock("../assets/limits_IT_regions.geojson?url", () => ({ default: "/regions.geojson" }));
+vi.mock("../layers.ts", () => ({
+  paintLayers: vi.fn(),
+  restoreLayers(map, geography) {
+    for (const id of ["country", "regions", "provinces", "comuni", "points", "region-label-points", "province-label-points"]) {
+      if (!map.getSource(id)) map.addSource(id, { type: "geojson", data: geography[id] });
+    }
+    for (const id of ["country-fill", "regions-fill", "provinces-fill", "comuni-fill", "points-hit", "regions-labels", "provinces-labels"]) {
+      if (!map.getLayer(id)) map.addLayer({ id, type: "fill" });
+    }
+  },
+  updatePointSource: vi.fn((_map, _points, signature) => signature),
+  updateProvinceLabelSource: vi.fn(),
+}));
+vi.mock("../regionalProvinces.ts", () => ({
+  loadRegionalProvinces: (...args) => mocks.loadRegionalProvinces(...args),
+}));
+vi.mock("../regionalCommunes.ts", () => ({
+  loadCommunesForProvince: (...args) => mocks.loadCommunesForProvince(...args),
+}));
+
+const countryData = {
+  type: "FeatureCollection",
+  bbox: [6, 35, 19, 48],
+  features: [],
+};
+const regionsData = {
+  type: "FeatureCollection",
+  features: [{
+    type: "Feature",
+    properties: { shapeID: "19", reg_istat_code: "19", reg_name: "Sicilia" },
+    geometry: { type: "Polygon", coordinates: [[[12, 36], [15, 36], [15, 39], [12, 36]]] },
+  }],
+};
+const provincesData = {
+  type: "FeatureCollection",
+  features: [{
+    type: "Feature",
+    id: "081",
+    properties: {
+      prov_istat_code: "081",
+      prov_name: "Trapani",
+      reg_istat_code: "19",
+      shapeID: "081",
+      shapeName: "Trapani",
+      territoryId: "081",
+    },
+    geometry: { type: "Polygon", coordinates: [[[12, 37], [13, 37], [13, 38], [12, 37]]] },
+  }],
+};
+const communesData = {
+  type: "FeatureCollection",
+  features: [{
+    type: "Feature",
+    id: "081001",
+    properties: {
+      com_istat_code: "081001",
+      name: "Alcamo",
+      prov_istat_code: "081",
+      shapeID: "081001",
+      shapeName: "Alcamo",
+      territoryId: "081001",
+    },
+    geometry: { type: "Polygon", coordinates: [[[12, 37], [12.5, 37], [12.5, 37.5], [12, 37]]] },
+  }],
+};
+
+let controller;
+
+beforeEach(() => {
+  vi.resetModules();
+  mocks.map = null;
+  mocks.hits = {};
+  mocks.mapInstances = 0;
+  mocks.failMapConstruction = false;
+  mocks.observer = null;
+  mocks.setError = vi.fn();
+  mocks.requestSignals = [];
+  mocks.provinces = provincesData;
+  mocks.communes = communesData;
+  mocks.zoom = 4;
+  mocks.projected = { x: 10, y: 10 };
+  mocks.loadRegionalProvinces = vi.fn(async () => mocks.provinces);
+  mocks.loadCommunesForProvince = vi.fn(async () => mocks.communes);
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback) {
+      this.callback = callback;
+      this.disconnect = vi.fn();
+      mocks.observer = this;
+    }
+    observe() { this.observed = true; }
+  });
+  vi.stubGlobal("window", {
+    matchMedia: () => ({ matches: false }),
+    setTimeout: vi.fn(() => 123),
+    clearTimeout: vi.fn(),
+  });
+  vi.stubGlobal("fetch", vi.fn(async (url, options = {}) => {
+    mocks.requestSignals.push(options.signal);
+    const data = String(url).includes("country") ? countryData : regionsData;
+    return new Response(JSON.stringify(data), { status: 200 });
+  }));
+});
+
+afterEach(() => {
+  controller?.dispose();
+  controller = undefined;
+  vi.unstubAllGlobals();
+});
+
+async function settle() {
+  await new Promise(resolve => setTimeout(resolve, 0));
+  await Promise.resolve();
+}
+
+async function mount(props = {}) {
+  const { mountMap } = await import("../mapLifecycle.ts");
+  const container = { clientWidth: 800, clientHeight: 600 };
+  controller = mountMap(container, mocks.setError);
+  controller.update({ regionSelection: true, ...props });
+  await settle();
+  assert.ok(mocks.map, "MapLibre map should be initialized after country bounds load");
+  await settle();
+  return mocks.map;
+}
+
+function hit(id, extra = {}) {
+  return { properties: { territoryId: id, id, ...extra } };
+}
+
+function click(layerId, feature) {
+  mocks.hits = feature ? { [layerId]: [feature] } : {};
+  mocks.map.fire("click", { point: { x: 10, y: 10 } });
+}
+
+function clickWithHits(hits) {
+  mocks.hits = Object.fromEntries(Object.entries(hits).map(([layerId, feature]) => [layerId, [feature]]));
+  mocks.map.fire("click", { point: { x: 10, y: 10 } });
+}
+
+describe("map selection hierarchy", () => {
+  test("selects and clears a region through map clicks", async () => {
+    const onRegionSelect = vi.fn();
+    await mount({ onRegionSelect });
+
+    click("regions-fill", hit("19"));
+    await settle();
+    assert.deepEqual(onRegionSelect.mock.calls, [["19"]]);
+    assert.deepEqual(mocks.loadRegionalProvinces.mock.calls, [["19"]]);
+
+    click("", null);
+    assert.deepEqual(onRegionSelect.mock.calls, [["19"], [null]]);
+  });
+
+  test("selects and toggles provinces and comuni only within the selected hierarchy", async () => {
+    const onTerritoriesChange = vi.fn();
+    await mount({ onTerritoriesChange });
+
+    click("regions-fill", hit("19"));
+    await settle();
+    click("provinces-fill", hit("081"));
+    await settle();
+    assert.deepEqual(onTerritoriesChange.mock.calls[0], [[
+      { level: "provinces", id: "081", label: "Trapani", code: "081" },
+    ], { level: "provinces", id: "081", label: "Trapani", code: "081" }]);
+    assert.deepEqual(mocks.loadCommunesForProvince.mock.calls, [["19", "081"]]);
+
+    click("comuni-fill", hit("081001"));
+    assert.deepEqual(onTerritoriesChange.mock.calls[1][0], [
+      { level: "provinces", id: "081", label: "Trapani", code: "081" },
+      { level: "comuni", id: "081001", label: "Alcamo", code: "081001" },
+    ]);
+
+    click("comuni-fill", hit("081001"));
+    assert.deepEqual(onTerritoriesChange.mock.calls[2][0], [
+      { level: "provinces", id: "081", label: "Trapani", code: "081" },
+    ]);
+
+    click("comuni-fill", hit("081001"));
+    click("provinces-fill", hit("081"));
+    assert.deepEqual(onTerritoriesChange.mock.calls.at(-1), [[], { level: "provinces", id: "081", label: "Trapani", code: "081" }]);
+  });
+
+  test("requires a parent before programmatically selecting a province or comune", async () => {
+    await mount();
+
+    assert.throws(
+      () => controller.selectTerritory({ level: "provinces", id: "081" }),
+      /Select a region before selecting one of its provinces/,
+    );
+    assert.throws(
+      () => controller.selectTerritory({ level: "comuni", id: "081001" }),
+      /Select a region and province before selecting one of its comuni/,
+    );
+
+    controller.selectTerritory({ level: "regions", id: "19" });
+    controller.selectTerritory({ level: "provinces", id: "081" });
+    controller.selectTerritory({ level: "comuni", id: "081001" });
+  });
+
+  test("regionSelection=false disables territory picking but preserves point picking", async () => {
+    const onRegionSelect = vi.fn();
+    const onPointSelect = vi.fn();
+    await mount({
+      regionSelection: false,
+      points: [{ id: "station-1", coordinates: [13, 38] }],
+      onRegionSelect,
+      onPointSelect,
+    });
+
+    click("regions-fill", hit("19"));
+    assert.equal(onRegionSelect.mock.calls.length, 0);
+    click("points-hit", hit("station-1"));
+    assert.deepEqual(onPointSelect.mock.calls, [["station-1"]]);
+  });
+
+  test("clicking a point clears the internal territory selection and notifies the parent", async () => {
+    const onRegionSelect = vi.fn();
+    const onPointSelect = vi.fn();
+    await mount({
+      points: [{ id: "station-1", coordinates: [13, 38] }],
+      onRegionSelect,
+      onPointSelect,
+    });
+
+    click("regions-fill", hit("19"));
+    await settle();
+    click("provinces-fill", hit("081"));
+    await settle();
+    click("points-hit", hit("station-1"));
+
+    assert.deepEqual(onRegionSelect.mock.calls, [["19"], [null]]);
+    assert.deepEqual(onPointSelect.mock.calls, [["station-1"]]);
+  });
+
+  test("preserves the legacy controlled selection callbacks when regionSelection is omitted", async () => {
+    const onRegionSelect = vi.fn();
+    const onTerritoriesChange = vi.fn();
+    const map = await mount({ regionSelection: undefined, onRegionSelect, onTerritoriesChange });
+
+    click("regions-fill", hit("19"));
+    assert.deepEqual(onRegionSelect.mock.calls, [["19"]]);
+    assert.equal(mocks.loadRegionalProvinces.mock.calls.length, 0);
+
+    controller.update({ regionSelection: undefined, selectedRegionId: "19", onRegionSelect, onTerritoriesChange });
+    await settle();
+    click("provinces-fill", hit("081"));
+    assert.equal(onTerritoriesChange.mock.calls.length, 1);
+    assert.deepEqual(onTerritoriesChange.mock.calls[0][0], [
+      { level: "provinces", id: "081", label: "Trapani", code: "081" },
+    ]);
+    assert.equal(map, mocks.map);
+  });
+});
+
+describe("camera navigation", () => {
+  test("uses the default region, province, commune, and point zoom constants", async () => {
+    const map = await mount({ points: [{ id: "station-1", coordinates: [13, 38] }] });
+
+    click("regions-fill", hit("19"));
+    assert.equal(map.flyToCalls.at(-1).zoom, 6.7);
+    await settle();
+    click("provinces-fill", hit("081"));
+    await settle();
+    assert.equal(map.flyToCalls.at(-1).zoom, 8);
+    click("comuni-fill", hit("081001"));
+    assert.equal(map.flyToCalls.at(-1).zoom, 10);
+    click("points-hit", hit("station-1"));
+    assert.equal(map.flyToCalls.at(-1).zoom, 10);
+  });
+
+  test("uses the configured region, province, and commune zooms and geometry centers", async () => {
+    const map = await mount({
+      regionSelectionZoom: 7.25,
+      provinceSelectionZoom: 8.5,
+      communeViewZoom: 10.5,
+    });
+
+    click("regions-fill", hit("19"));
+    assert.deepEqual(map.flyToCalls.at(-1), {
+      center: [13.5, 37.5],
+      zoom: 7.25,
+      duration: 650,
+    });
+
+    await settle();
+    click("provinces-fill", hit("081"));
+    await settle();
+    assert.deepEqual(map.flyToCalls.at(-1), {
+      center: [12.5, 37.5],
+      zoom: 8.5,
+      duration: 650,
+    });
+
+    click("comuni-fill", hit("081001"));
+    assert.deepEqual(map.flyToCalls.at(-1), {
+      center: [12.25, 37.25],
+      zoom: 10.5,
+      duration: 650,
+    });
+  });
+
+  test("uses default and overridden point minimum zooms with a basemap", async () => {
+    const map = await mount({
+      styles: { basemap: "dark", protomapsApiKey: "test-key" },
+      points: [
+        { id: "station-1", coordinates: [13, 38] },
+        { id: "station-2", coordinates: [14, 39] },
+      ],
+    });
+
+    click("points-hit", hit("station-1"));
+    assert.deepEqual(map.flyToCalls.at(-1), {
+      center: [13, 38],
+      zoom: 12,
+      duration: 650,
+    });
+
+    controller.update({
+      regionSelection: true,
+      styles: { basemap: "dark", protomapsApiKey: "test-key" },
+      points: [
+        { id: "station-1", coordinates: [13, 38] },
+        { id: "station-2", coordinates: [14, 39] },
+      ],
+      pointSelectionMinZoom: 15,
+    });
+    click("points-hit", hit("station-2"));
+    assert.equal(map.flyToCalls.at(-1).zoom, 15);
+
+    mocks.zoom = 18;
+    click("points-hit", hit("station-1"));
+    assert.equal(map.flyToCalls.at(-1).zoom, 18);
+  });
+
+  test("deduplicates repeated camera targets, refits after clearing, and navigates again after reselection", async () => {
+    const map = await mount();
+
+    click("regions-fill", hit("19"));
+    click("regions-fill", hit("19"));
+    assert.equal(map.flyToCalls.length, 1);
+
+    click("", null);
+    assert.equal(map.fitBoundsCalls.length, 1);
+    assert.deepEqual(map.fitBoundsCalls[0].bounds, countryData.bbox);
+
+    click("regions-fill", hit("19"));
+    assert.equal(map.flyToCalls.length, 2);
+  });
+
+  test("autoNavigate=false suppresses both selection navigation and the clear-selection fit", async () => {
+    const map = await mount({ autoNavigate: false });
+
+    click("regions-fill", hit("19"));
+    click("", null);
+
+    assert.deepEqual(map.flyToCalls, []);
+    assert.deepEqual(map.fitBoundsCalls, []);
+  });
+});
+
+describe("map events and geography callbacks", () => {
+  test("gives point hits priority over overlapping region hits", async () => {
+    const onRegionSelect = vi.fn();
+    const onPointSelect = vi.fn();
+    await mount({
+      points: [{ id: "station-1", coordinates: [13, 38] }],
+      onRegionSelect,
+      onPointSelect,
+    });
+
+    clickWithHits({
+      "points-hit": hit("station-1"),
+      "regions-fill": hit("19"),
+    });
+
+    assert.deepEqual(onPointSelect.mock.calls, [["station-1"]]);
+    assert.equal(onRegionSelect.mock.calls.length, 0);
+    assert.equal(mocks.loadRegionalProvinces.mock.calls.length, 0);
+  });
+
+  test("gives commune hits priority over the containing province", async () => {
+    const onTerritoriesChange = vi.fn();
+    await mount({ onTerritoriesChange });
+
+    click("regions-fill", hit("19"));
+    await settle();
+    click("provinces-fill", hit("081"));
+    await settle();
+    clickWithHits({
+      "provinces-fill": hit("081"),
+      "comuni-fill": hit("081001"),
+    });
+
+    assert.deepEqual(onTerritoriesChange.mock.calls.at(-1), [[
+      { level: "provinces", id: "081", label: "Trapani", code: "081" },
+      { level: "comuni", id: "081001", label: "Alcamo", code: "081001" },
+    ], { level: "comuni", id: "081001", label: "Alcamo", code: "081001" }]);
+  });
+
+  test("emits each loaded territory level and deduplicates visible-point updates", async () => {
+    const onTerritoriesLoad = vi.fn();
+    const onVisiblePointsChange = vi.fn();
+    await mount({
+      points: [
+        { id: "station-b", coordinates: [13, 38] },
+        { id: "station-a", coordinates: [12, 38] },
+      ],
+      onTerritoriesLoad,
+      onVisiblePointsChange,
+    });
+
+    assert.deepEqual(onTerritoriesLoad.mock.calls.map(([level]) => level).sort(), ["country", "regions"]);
+    assert.deepEqual(onVisiblePointsChange.mock.calls, [[ ["station-a", "station-b"] ]]);
+
+    mocks.map.fire("moveend");
+    assert.equal(onVisiblePointsChange.mock.calls.length, 1);
+    mocks.projected = { x: 900, y: 10 };
+    mocks.map.fire("moveend");
+    assert.deepEqual(onVisiblePointsChange.mock.calls.at(-1), [[]]);
+    mocks.projected = { x: 10, y: 10 };
+    mocks.map.fire("resize");
+    assert.deepEqual(onVisiblePointsChange.mock.calls.at(-1), [["station-a", "station-b"]]);
+
+    click("regions-fill", hit("19"));
+    await settle();
+    click("provinces-fill", hit("081"));
+    await settle();
+    assert.deepEqual(onTerritoriesLoad.mock.calls.map(([level]) => level).sort(), [
+      "comuni", "country", "provinces", "regions",
+    ]);
+    const provinceLoad = onTerritoriesLoad.mock.calls.find(([level]) => level === "provinces");
+    const communeLoad = onTerritoriesLoad.mock.calls.find(([level]) => level === "comuni");
+    assert.deepEqual(provinceLoad[1], [{ level: "provinces", id: "081", label: "Trapani", code: "081" }]);
+    assert.deepEqual(communeLoad[1], [{ level: "comuni", id: "081001", label: "Alcamo", code: "081001" }]);
+
+    const loadCallCount = onTerritoriesLoad.mock.calls.length;
+    controller.update({
+      regionSelection: true,
+      points: [
+        { id: "station-b", coordinates: [13, 38] },
+        { id: "station-a", coordinates: [12, 38] },
+      ],
+      onTerritoriesLoad,
+      onVisiblePointsChange,
+    });
+    await settle();
+    assert.equal(onTerritoriesLoad.mock.calls.length, loadCallCount);
+    assert.equal(onVisiblePointsChange.mock.calls.length, 3);
+  });
+
+  test("restores overlay layers when the basemap style changes", async () => {
+    const map = await mount({ styles: { basemap: "dark", protomapsApiKey: "test-key" } });
+    assert.ok(map.getLayer("regions-fill"));
+
+    controller.update({ styles: { basemap: "light", protomapsApiKey: "test-key" } });
+    await settle();
+
+    assert.equal(map.setStyleCalls.length, 1);
+    assert.equal(map.setStyleCalls[0].options.diff, false);
+    assert.ok(map.getLayer("regions-fill"));
+    assert.ok(map.getLayer("points-hit"));
+    assert.ok(map.getSource("regions"));
+  });
+});
+
+describe("map lifecycle and imperative API", () => {
+  test("updates props and programmatic selection without recreating the map", async () => {
+    const onRegionSelect = vi.fn();
+    const onTerritoriesChange = vi.fn();
+    const map = await mount({ onRegionSelect, onTerritoriesChange });
+
+    controller.update({
+      regionSelection: true,
+      styles: { regions: { fill: "#123456" } },
+      points: [{ id: "station-1", coordinates: [13, 38] }],
+      onRegionSelect,
+      onTerritoriesChange,
+    });
+    controller.selectTerritory({ level: "regions", id: "19" });
+    controller.selectTerritory({ level: "provinces", id: "081" });
+    controller.selectTerritory({ level: "comuni", id: "081001" });
+    controller.selectTerritory(null);
+
+    assert.equal(mocks.mapInstances, 1);
+    assert.equal(mocks.map, map);
+    assert.equal(map.removed, undefined);
+    assert.deepEqual(onRegionSelect.mock.calls, [["19"], [null]]);
+    assert.deepEqual(onTerritoriesChange.mock.calls.map(([, toggled]) => toggled.level), ["provinces", "comuni"]);
+  });
+
+  test("surfaces map resource, configuration, and geography load errors", async () => {
+    const map = await mount();
+    map.fire("error", { error: new Error("tile failure") });
+    assert.equal(mocks.setError.mock.calls.at(-1)[0], "MapLibre could not load a map resource.");
+
+    controller.update({ regionSelection: true, styles: { basemap: "dark" } });
+    assert.match(mocks.setError.mock.calls.at(-1)[0], /Protomaps API key is required/);
+  });
+
+  test("reports a map-construction failure through the supplied error callback", async () => {
+    mocks.failMapConstruction = true;
+
+    await assert.rejects(mount(), /MapLibre map should be initialized/);
+
+    assert.equal(mocks.mapInstances, 0);
+    assert.equal(mocks.setError.mock.calls.at(-1)[0], "Unable to initialize the map.");
+  });
+
+  test("reports geography fetch errors while allowing the other base geography to load", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url, options = {}) => {
+      mocks.requestSignals.push(options.signal);
+      if (String(url).includes("regions")) return new Response("error", { status: 503 });
+      return new Response(JSON.stringify(countryData), { status: 200 });
+    }));
+
+    await mount();
+    assert.equal(mocks.mapInstances, 1);
+    assert.match(mocks.setError.mock.calls.at(-1)[0], /Unable to load regions: HTTP 503/);
+  });
+
+  test("disposes the map, listeners, observer, debounce timer, and pending geography requests", async () => {
+    const map = await mount();
+    const observer = mocks.observer;
+    observer.callback([{ contentRect: { width: 800, height: 600 } }]);
+    observer.callback([{ contentRect: { width: 801, height: 600 } }]);
+
+    controller.dispose();
+    controller = undefined;
+
+    assert.equal(map.removed, true);
+    assert.ok([...map.handlers.values()].every(callbacks => callbacks.size === 0));
+    assert.equal(map.canvas.removeEventListener.mock.calls.length, 1);
+    assert.equal(observer.disconnect.mock.calls.length, 1);
+    assert.deepEqual(window.clearTimeout.mock.calls, [[123]]);
+    assert.ok(mocks.requestSignals.length >= 2);
+    assert.ok(mocks.requestSignals.every(signal => signal.aborted));
+  });
+
+  test("ignores a geography load that resolves after the map controller is disposed", async () => {
+    let resolveProvinces;
+    mocks.loadRegionalProvinces = vi.fn(() => new Promise(resolve => { resolveProvinces = resolve; }));
+    const onTerritoriesLoad = vi.fn();
+    await mount({ onTerritoriesLoad });
+
+    click("regions-fill", hit("19"));
+    assert.equal(mocks.loadRegionalProvinces.mock.calls.length, 1);
+    controller.dispose();
+    controller = undefined;
+    resolveProvinces(provincesData);
+    await settle();
+
+    assert.equal(onTerritoriesLoad.mock.calls.some(([level]) => level === "provinces"), false);
+  });
+});

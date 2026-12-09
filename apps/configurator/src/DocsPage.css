@@ -1,0 +1,508 @@
+.docs-page {
+  display: flex;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding-top: 52px;
+  overflow: hidden;
+  color: var(--italy-map-country-territory-labels-text-color, #1d2732);
+  background:
+    radial-gradient(ellipse at 75% 4%, color-mix(in srgb, var(--italy-map-regions-selected-fill, #83b7c1) 15%, transparent), transparent 42%),
+    color-mix(in srgb, var(--italy-map-background-color, #f3f5f4) 92%, transparent);
+}
+
+.docs-sidebar {
+  display: flex;
+  flex: 0 0 284px;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  padding: 28px 18px 22px max(24px, calc((100vw - 1200px) / 2));
+  overflow-y: auto;
+  border-right: 1px solid color-mix(in srgb, var(--italy-map-regions-border, #52616a) 18%, transparent);
+}
+
+.docs-sidebar__title,
+.docs-eyebrow,
+.docs-card__eyebrow {
+  color: color-mix(in srgb, var(--italy-map-country-territory-labels-text-color, #1d2732) 88%, transparent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.docs-sidebar__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.docs-sidebar__nav a {
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: inherit;
+  font-size: 13px;
+  text-decoration: none;
+  opacity: 0.77;
+}
+
+.docs-sidebar__nav a:hover,
+.docs-sidebar__nav a:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, var(--italy-map-regions-fill, #83b7c1) 17%, transparent);
+  opacity: 1;
+}
+
+.docs-sidebar__theme-note {
+  display: grid;
+  grid-template-columns: 9px 1fr;
+  gap: 0 8px;
+  margin-top: auto;
+  padding: 12px 10px;
+  border: 1px solid color-mix(in srgb, var(--italy-map-regions-border, #52616a) 18%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--italy-map-regions-fill, #83b7c1) 10%, transparent);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.docs-sidebar__theme-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 3px;
+  border-radius: 50%;
+  background: var(--italy-map-regions-selected-fill, #83b7c1);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--italy-map-regions-selected-fill, #83b7c1) 18%, transparent);
+}
+
+.docs-sidebar__theme-note small {
+  grid-column: 2;
+  margin-top: 5px;
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.45;
+  opacity: 0.72;
+}
+
+.docs-scroll-area {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  scrollbar-color: color-mix(in srgb, var(--italy-map-regions-border, #52616a) 36%, transparent) transparent;
+}
+
+.docs-article {
+  width: min(100%, 980px);
+  margin-inline: auto;
+  padding: 42px clamp(24px, 5vw, 72px) 68px;
+}
+
+.docs-hero {
+  padding: 8px 0 40px;
+  scroll-margin-top: 24px;
+}
+
+.docs-hero h1 {
+  margin: 14px 0 12px;
+  color: var(--italy-map-country-territory-labels-text-color, #1d2732);
+  font-size: clamp(42px, 6vw, 68px);
+  font-weight: 650;
+  letter-spacing: -0.065em;
+  line-height: 0.98;
+}
+
+.docs-lead {
+  max-width: 680px;
+  margin: 0;
+  font-size: clamp(17px, 2vw, 20px);
+  line-height: 1.55;
+  opacity: 0.78;
+}
+
+.docs-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.docs-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 40px;
+  padding: 9px 14px;
+  border: 1px solid color-mix(in srgb, var(--italy-map-regions-border, #52616a) 28%, transparent);
+  border-radius: 9px;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  background: color-mix(in srgb, var(--italy-map-regions-fill, #83b7c1) 10%, transparent);
+}
+
+.docs-button:hover,
+.docs-button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--italy-map-regions-selected-fill, #83b7c1) 65%, transparent);
+  outline-offset: 2px;
+}
+
+.docs-button--primary {
+  border-color: var(--italy-map-regions-selected-fill, #83b7c1);
+  background: var(--italy-map-regions-selected-fill, #83b7c1);
+  color: var(--italy-map-country-territory-labels-text-color, #fff);
+}
+
+.docs-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 32px;
+}
+
+.docs-feature-grid > div,
+.docs-card,
+.docs-theme-card {
+  border: 1px solid color-mix(in srgb, var(--italy-map-regions-border, #52616a) 48%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--italy-map-regions-fill, #83b7c1) 8%, transparent);
+}
+
+.docs-feature-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 72px;
+  padding: 13px 15px;
+}
+
+.docs-feature-grid strong {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.docs-feature-grid span {
+  font-size: 11px;
+  opacity: 0.65;
+}
+
+.docs-section {
+  padding: 30px 0 34px;
+  border-top: 1px solid color-mix(in srgb, var(--italy-map-regions-border, #52616a) 20%, transparent);
+  scroll-margin-top: 22px;
+}
+
+.docs-section__heading {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.docs-section__heading > span {
+  color: rgb(
+    from var(--italy-map-country-selected-fill, #0877c9)
+    r g b / 100%
+  );
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.docs-section h2 {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 31px);
+  font-weight: 620;
+  letter-spacing: -0.045em;
+}
+
+.docs-section h3 {
+  margin: 23px 0 8px;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.docs-section > p,
+.docs-card > p {
+  max-width: 760px;
+  margin: 8px 0 14px;
+  font-size: 14px;
+  line-height: 1.7;
+  opacity: 0.8;
+}
+
+.docs-section code:not(.docs-code code),
+.docs-api-types code {
+  padding: 0.12em 0.36em;
+  border: 1px solid color-mix(in srgb, var(--italy-map-regions-border, #52616a) 18%, transparent);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--italy-map-regions-fill, #83b7c1) 12%, transparent);
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 0.9em;
+}
+
+.docs-code-block {
+  max-width: 100%;
+  margin: 14px 0 18px;
+  padding: 16px 18px;
+  overflow: auto;
+  border: 1px solid color-mix(in srgb, var(--italy-map-regions-border, #52616a) 23%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--italy-map-background-color, #f3f5f4) 90%, #101318);
+}
+
+.docs-code-block__toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin: -8px -9px 8px;
+}
+
+.docs-code-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 25px;
+  padding: 4px 7px;
+  border: 1px solid color-mix(in srgb, var(--italy-map-regions-border, #52616a) 26%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--italy-map-background-color, #f3f5f4) 90%, #101318);
+  color: color-mix(in srgb, var(--italy-map-country-territory-labels-text-color, #fff) 88%, #fff);
+  font: inherit;
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.docs-code-copy:hover,
+.docs-code-copy:focus-visible {
+  background: color-mix(in srgb, var(--italy-map-regions-selected-fill, #83b7c1) 70%, transparent);
+}
+
+.docs-code-copy svg {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.25;
+}
+
+.docs-code {
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--italy-map-country-territory-labels-text-color, #fff) 100%, #fff);
+  font-size: 12px;
+  line-height: 1.65;
+  tab-size: 2;
+}
+
+.docs-code code {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  white-space: pre;
+}
+
+.docs-callout {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 14px 0 20px;
+  padding: 13px 15px;
+  border-left: 3px solid var(--italy-map-regions-selected-fill, #83b7c1);
+  border-radius: 0 9px 9px 0;
+  background: color-mix(in srgb, var(--italy-map-regions-fill, #83b7c1) 11%, transparent);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.docs-callout span { opacity: 0.75; }
+
+.docs-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0 22px;
+}
+
+.docs-card { min-width: 0; padding: 17px; }
+.docs-card h3 { margin-top: 8px; }
+.docs-card > p { font-size: 12px; }
+.docs-card .docs-code-block { margin-bottom: 0; padding: 13px; }
+.docs-card .docs-code-block__toolbar { margin: -5px -5px 8px; }
+.docs-card .docs-code { font-size: 10px; }
+
+.docs-table-wrap {
+  width: 100%;
+  margin: 14px 0 18px;
+  overflow: auto;
+  border: 1px solid color-mix(in srgb, var(--italy-map-regions-border, #52616a) 20%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--italy-map-regions-fill, #83b7c1) 20%, transparent);
+}
+
+.docs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: left;
+}
+
+.docs-table th,
+.docs-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--italy-map-regions-border, #52616a) 15%, transparent);
+  vertical-align: top;
+}
+
+.docs-table th {
+  color: color-mix(in srgb, var(--italy-map-country-territory-labels-text-color, #1d2732) 65%, transparent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.docs-table tr:last-child td { border-bottom: 0; }
+.docs-table td:first-child { white-space: nowrap; }
+.docs-table--api td:nth-child(2) { min-width: 190px; }
+
+.docs-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0 20px;
+}
+
+.docs-theme-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px;
+}
+
+.docs-theme-card__swatches {
+  display: flex;
+  height: 34px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--italy-map-regions-border, #52616a) 18%, transparent);
+  border-radius: 6px;
+}
+
+.docs-theme-card__swatches span { flex: 1 1 0; border-right: 1px solid color-mix(in srgb, #000 18%, transparent); }
+.docs-theme-card__swatches span:last-child { border-right: 0; }
+.docs-theme-card strong { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.docs-theme-card code { color: inherit; font-size: 9px; opacity: 0.65; }
+
+.docs-data-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr) 22px minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  margin: 20px 0;
+}
+
+.docs-data-flow > div {
+  display: flex;
+  min-height: 66px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--italy-map-regions-border, #52616a) 18%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--italy-map-regions-fill, #83b7c1) 8%, transparent);
+}
+
+.docs-data-flow span { font-size: 9px; opacity: 0.62; }
+.docs-data-flow strong { font-size: 11px; font-weight: 620; }
+.docs-data-flow i { color: var(--italy-map-regions-selected-fill, #83b7c1); font-style: normal; text-align: center; }
+
+.docs-api-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.docs-api-types span {
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--italy-map-regions-border, #52616a) 18%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--italy-map-regions-fill, #83b7c1) 8%, transparent);
+  font-size: 11px;
+}
+
+.docs-faq details {
+  padding: 13px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--italy-map-regions-border, #52616a) 17%, transparent);
+}
+
+.docs-faq details:first-child { border-top: 1px solid color-mix(in srgb, var(--italy-map-regions-border, #52616a) 17%, transparent); }
+.docs-faq summary { cursor: pointer; font-size: 13px; font-weight: 620; }
+.docs-faq p { max-width: 720px; margin: 9px 0 0; font-size: 12px; line-height: 1.6; opacity: 0.76; }
+
+.docs-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 1px solid color-mix(in srgb, var(--italy-map-regions-border, #52616a) 20%, transparent);
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.docs-footer a { color: inherit; text-decoration: none; }
+.docs-footer a:hover { color: var(--italy-map-regions-selected-fill, #83b7c1); }
+
+@media (max-width: 760px) {
+  .docs-page { flex-direction: column; padding-top: 58px; }
+
+  .docs-sidebar {
+    flex: 0 0 auto;
+    gap: 0;
+    padding: 9px 16px;
+    overflow: hidden;
+    border-right: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--italy-map-regions-border, #52616a) 18%, transparent);
+  }
+
+  .docs-sidebar__title,
+  .docs-sidebar__theme-note { display: none; }
+
+  .docs-sidebar__nav {
+    flex-direction: row;
+    gap: 5px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .docs-sidebar__nav a { flex: 0 0 auto; padding: 7px 9px; font-size: 11px; }
+  .docs-article { padding: 28px 20px 44px; }
+  .docs-hero { padding-bottom: 28px; }
+  .docs-feature-grid { gap: 6px; }
+  .docs-feature-grid > div { min-height: 67px; padding: 10px; }
+  .docs-feature-grid strong { font-size: 11px; }
+  .docs-feature-grid span { font-size: 9px; }
+  .docs-mode-grid { grid-template-columns: 1fr; }
+  .docs-theme-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .docs-data-flow { grid-template-columns: 1fr; }
+  .docs-data-flow i { transform: rotate(90deg); }
+  .docs-table { min-width: 560px; }
+  .docs-table--api { min-width: 760px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .docs-scroll-area { scroll-behavior: auto; }
+}

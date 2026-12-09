@@ -1,0 +1,17 @@
+{
+  "name": "@react-italy-map/configurator",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "lint": "oxlint src",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "italy-map": "0.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}
