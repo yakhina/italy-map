@@ -173,11 +173,7 @@ export function DocsPage() {
         <nav className="docs-sidebar__nav">
           {sections.map(([id, label]) => <a href={`#${id}`} key={id}>{label}</a>)}
         </nav>
-        <div className="docs-sidebar__theme-note">
-          <span className="docs-sidebar__theme-dot" aria-hidden="true" />
-          Theme-aware documentation
-          <small>Use the theme menu above to preview the page in each map theme.</small>
-        </div>
+        
       </aside>
 
       <div className="docs-scroll-area">

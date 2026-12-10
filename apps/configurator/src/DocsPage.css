@@ -1,11 +1,11 @@
+
 .docs-page {
-  display: flex;
+  position: relative;
+  display: block;
   flex: 1 1 auto;
   width: 100%;
-  min-width: 0;
-  min-height: 0;
   padding-top: 52px;
-  overflow: hidden;
+  overflow-y: scroll;
   color: var(--italy-map-country-territory-labels-text-color, #1d2732);
   background:
     radial-gradient(ellipse at 75% 4%, color-mix(in srgb, var(--italy-map-regions-selected-fill, #83b7c1) 15%, transparent), transparent 42%),
@@ -14,11 +14,14 @@
 
 .docs-sidebar {
   display: flex;
-  flex: 0 0 284px;
+  position: fixed;
+  width: 220px;
+  top: 50px;
+  left: calc((100vw - 1000px)/2);
   flex-direction: column;
   gap: 18px;
   min-height: 0;
-  padding: 28px 18px 22px max(24px, calc((100vw - 1200px) / 2));
+  padding: 28px 18px 22px 24px;
   overflow-y: auto;
   border-right: 1px solid color-mix(in srgb, var(--italy-map-regions-border, #52616a) 18%, transparent);
 }
@@ -90,8 +93,8 @@
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow-y: scroll;
+  /* overscroll-behavior: contain; */
   scroll-behavior: smooth;
   scrollbar-color: color-mix(in srgb, var(--italy-map-regions-border, #52616a) 36%, transparent) transparent;
 }
@@ -466,10 +469,21 @@
 .docs-footer a { color: inherit; text-decoration: none; }
 .docs-footer a:hover { color: var(--italy-map-regions-selected-fill, #83b7c1); }
 
+@media (min-width: 1201px) {
+  .docs-page {
+    display: grid;
+    grid-template-columns: minmax(24px, 1fr) 200px minmax(0, 840px) minmax(24px, 1fr);
+  }
+
+  .docs-sidebar { grid-column: 2; }
+  .docs-scroll-area { grid-column: 3; }
+}
+
 @media (max-width: 760px) {
   .docs-page { flex-direction: column; padding-top: 58px; }
 
   .docs-sidebar {
+    display: none;
     flex: 0 0 auto;
     gap: 0;
     padding: 9px 16px;
