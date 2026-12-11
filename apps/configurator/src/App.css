@@ -306,7 +306,7 @@
 .station-card {
   position: relative;
   display: flex;
-  flex: 0 0 clamp(120px, 10.667vw, 179px);
+  flex: 0 0 clamp(5%, 16vw, 160px);
   align-self: stretch;
   width: auto;
   height: 100%;
@@ -327,8 +327,8 @@
   }
 
   .station-card {
-    flex-basis: min(213px, 28vw);
-    height: 173px;
+    width: 120px;
+    height: 160px;
   }
 }
 

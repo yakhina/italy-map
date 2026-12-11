@@ -1,15 +1,25 @@
 # React Italy Map
 
-An interactive React map of Italy with region, province, and comune boundaries. This repository contains the reusable `italy-map` library and a configurator that demonstrates the library through three map examples.
+**[Open the live examples and documentation](https://yakhina.github.io/italy-map/)**
+
+An interactive React map of Italy with region, province, and comune boundaries. This repository contains the reusable `italy-map` library and a separate app with map examples and library documentation.
+
+## Possible use cases
+
+The map can connect geographic selection with content related to places or territories. The examples below use railway stations as sample point data, but the same card and map patterns can be adapted to hotels, events, apartments, or other location-based categories.
+
+| Location cards for map points | Geographic selection with a linked list | Documentation and API reference |
+| --- | --- | --- |
+| [![Railway stations example](./apps/configurator/src/assets/preview/preview-01.webp)](https://yakhina.github.io/italy-map/train-stations-example/) | [![Region list example](./apps/configurator/src/assets/preview/preview-02.webp)](https://yakhina.github.io/italy-map/regions-list-example/) | [![Documentation](./apps/configurator/src/assets/preview/preview-03.webp)](https://yakhina.github.io/italy-map/docs/) |
 
 ## Repository structure
 
 - [`packages/italy-map`](packages/italy-map) — reusable library, public API, themes, and geography assets.
-- [`apps/configurator`](apps/configurator) — configurator, map examples, and library documentation.
+- Examples and documentation — a separate app in this repository, deployed independently from the npm package.
 
-The library is the publishable package. The configurator is a separate app within this repository and can be deployed independently; it is not part of the npm package.
+The library is the publishable package. The examples and documentation are not part of the npm package.
 
-## Configurator and examples
+## Examples and documentation
 
 | Route | What it shows | Initial theme |
 | --- | --- | --- |
@@ -18,7 +28,7 @@ The library is the publishable package. The configurator is a separate app withi
 | `/train-stations-example` | Railway station points with a horizontally arranged card panel. The visible cards follow the map viewport; selecting a point zooms to it and shows its card. | Bianco |
 | `/docs` | Library documentation, API reference, examples, and troubleshooting. | Library default |
 
-Each map example enables territory selection in the map library. The configurator listens to selection and visibility callbacks to update its side panels and station cards.
+Each map example enables territory selection in the map library. The examples app listens to selection and visibility callbacks to update the territory list and station cards.
 
 ## Run locally
 
