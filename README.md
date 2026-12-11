@@ -8,9 +8,17 @@ An interactive React map of Italy with region, province, and comune boundaries. 
 
 The map can connect geographic selection with content related to places or territories. The examples below use railway stations as sample point data, but the same card and map patterns can be adapted to hotels, events, apartments, or other location-based categories.
 
-| Location cards for map points | Geographic selection with a linked list | Documentation and API reference |
-| --- | --- | --- |
-| [![Railway stations example](./apps/configurator/src/assets/preview/preview-01.webp)](https://yakhina.github.io/italy-map/train-stations-example/) | [![Region list example](./apps/configurator/src/assets/preview/preview-02.webp)](https://yakhina.github.io/italy-map/regions-list-example/) | [![Documentation](./apps/configurator/src/assets/preview/preview-03.webp)](https://yakhina.github.io/italy-map/docs/) |
+### [Location cards for map points ↗](https://yakhina.github.io/italy-map/train-stations-example/)
+
+[![Railway stations example](./apps/configurator/src/assets/preview/preview-01.webp)](https://yakhina.github.io/italy-map/train-stations-example/)
+
+### [Geographic selection with a linked list ↗](https://yakhina.github.io/italy-map/regions-list-example/)
+
+[![Region list example](./apps/configurator/src/assets/preview/preview-02.webp)](https://yakhina.github.io/italy-map/regions-list-example/)
+
+## [Documentation and API reference ↗](https://yakhina.github.io/italy-map/docs/)
+
+[![Documentation](./apps/configurator/src/assets/preview/preview-03.webp)](https://yakhina.github.io/italy-map/docs/)
 
 ## Repository structure
 
