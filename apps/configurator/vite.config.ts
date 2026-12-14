@@ -6,6 +6,6 @@ export default defineConfig({
   plugins: [react()],
   assetsInclude: ["**/*.geojson"],
   envDir: fileURLToPath(new URL("../../", import.meta.url)),
-  envPrefix: ["VITE_", "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY"],
+  envPrefix: ["VITE_"],
   base: process.env.GITHUB_PAGES === "true" ? "/italy-map/" : "/",
 });

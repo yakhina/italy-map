@@ -34,7 +34,6 @@ jobs:
         env:
           GITHUB_PAGES: "true"
           VITE_PROTOMAPS_KEY: ${{ secrets.VITE_PROTOMAPS_KEY || vars.VITE_PROTOMAPS_KEY }}
-          NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${{ secrets.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY }}
 
       - name: Use the app as the Pages not-found fallback
         run: cp apps/configurator/dist/index.html apps/configurator/dist/404.html

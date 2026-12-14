@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { StationPlacePhoto } from "./StationPlacePhoto";
+import { StationImage } from "./StationImage";
+import { StationAttribution } from "./StationAttribution";
 import type { StationPoint } from "./data/stations";
 
 type RowPhase = "idle" | "leaving" | "waiting" | "entering";
 
 const ROW_FADE_OUT_DURATION = 140;
 const ROW_FADE_IN_DURATION = 220;
-const SELECTED_PHOTO_TIMEOUT = 1200;
+const SELECTED_IMAGE_TIMEOUT = 1200;
 
 type AnimatedStationCardsProps = {
   stations: StationPoint[];
@@ -39,7 +40,7 @@ export function AnimatedStationCards({ stations, selectedStationId }: AnimatedSt
     }, ROW_FADE_IN_DURATION);
   }
 
-  function onPhotoReady(stationId: string) {
+  function onImageReady(stationId: string) {
     if (phaseRef.current !== "waiting" || selectedStationIdRef.current !== stationId) return;
     startEntering();
   }
@@ -55,14 +56,14 @@ export function AnimatedStationCards({ stations, selectedStationId }: AnimatedSt
       displayedStationsRef.current = nextStations;
       setDisplayedStations(nextStations);
       const selectedId = selectedStationIdRef.current;
-      const waitForSelectedPhoto = Boolean(
+      const waitForSelectedImage = Boolean(
         selectedId && nextStations.some(station => station.id === selectedId),
       );
 
-      if (waitForSelectedPhoto) {
+      if (waitForSelectedImage) {
         phaseRef.current = "waiting";
         setPhase("waiting");
-        transitionTimer.current = window.setTimeout(startEntering, SELECTED_PHOTO_TIMEOUT);
+        transitionTimer.current = window.setTimeout(startEntering, SELECTED_IMAGE_TIMEOUT);
       } else if (nextStations.length) {
         startEntering();
       } else {
@@ -95,7 +96,8 @@ export function AnimatedStationCards({ stations, selectedStationId }: AnimatedSt
     >
       {displayedStations.map(station => (
         <article className="station-card" data-station-id={station.id} key={station.id}>
-          <StationPlacePhoto station={station} onPhotoReady={() => onPhotoReady(station.id)} />
+          <StationImage station={station} onImageReady={() => onImageReady(station.id)} />
+          <StationAttribution attribution={station.attribution} stationLabel={station.label} />
           <span className="station-card__overlay">
             <a
               className="station-card__map-link"
