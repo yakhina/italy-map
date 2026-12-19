@@ -108,6 +108,8 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
   let hoverComune: string | null = null;
   let previousPointData = "";
   let lastNavigation = "";
+  let selectingPoint = false;
+  let countryFitRequestedByClick = false;
   let lastVisiblePointIdsSignature: string | null = null;
   let countryBounds: [number, number, number, number] | undefined;
   let regionLabelsFadePending = false;
@@ -447,7 +449,12 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
       if (point) {
         const id = String(point.properties.id);
         if (props.regionSelection === true && (props.selectedRegionId || props.selectedTerritories?.length)) {
-          commitInternalSelection(null, []);
+          selectingPoint = true;
+          try {
+            commitInternalSelection(null, []);
+          } finally {
+            selectingPoint = false;
+          }
           props.onRegionSelect?.(null);
         }
         navigate(null, id);
@@ -461,7 +468,11 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
       const comuneId = comune?.properties.territoryId;
       if (typeof comuneId === "string" && comuneId) {
         const territory = territoryWithMetadata({ id: comuneId, level: "comuni" });
-        const selection = toggleTerritory(props.selectedTerritories ?? [], territory).map(territoryWithMetadata);
+        const current = props.selectedTerritories ?? [];
+        const isSelected = current.some(item => item.level === territory.level && item.id === territory.id);
+        const selection = (isSelected
+          ? current.filter(item => item.level !== "provinces" && item.level !== "comuni")
+          : toggleTerritory(current, territory)).map(territoryWithMetadata);
         commitInternalSelection(props.selectedRegionId ?? null, selection);
         props.onTerritoriesChange?.(selection, territory);
         return;
@@ -491,10 +502,9 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
       commitInternalSelection(id, []);
       props.onRegionSelect?.(id);
     } else if (props.selectedRegionId || props.selectedTerritories?.length) {
-      commitInternalSelection(null, []);
-      props.onRegionSelect?.(null);
-      lastNavigation = "";
-      if (props.autoNavigate !== false && countryBounds) {
+      if (props.regionSelection !== true && props.autoNavigate !== false && !props.selectedPointId
+        && countryBounds && !countryFitRequestedByClick) {
+        countryFitRequestedByClick = true;
         const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches
           ? NO_ANIMATION_DURATION
           : MAP_NAVIGATION_DURATION;
@@ -504,6 +514,8 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
           duration,
         });
       }
+      commitInternalSelection(null, []);
+      props.onRegionSelect?.(null);
     }
   }
 
@@ -573,9 +585,14 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     const nextPadding = countryBoundsPadding(effectiveNext);
     const countryPaddingChanged = props !== undefined && !samePadding(previousPadding, nextPadding);
     const mapAlreadyInitialized = map !== undefined;
+    const selectionCleared = hasSelection(props) && !hasSelection(effectiveNext);
     const basemapChanged = props !== undefined && basemapIdentity(props) !== basemapIdentity(effectiveNext);
     const selectedRegionChanged = props?.selectedRegionId !== effectiveNext.selectedRegionId;
     const selectedProvinceChanged = selectedProvinceId() !== selectedProvinceId(effectiveNext);
+    const selectionChanged = selectedRegionChanged
+      || props?.selectedPointId !== effectiveNext.selectedPointId
+      || JSON.stringify(props?.selectedTerritories?.map(({ level, id }) => [level, id]) ?? [])
+        !== JSON.stringify(effectiveNext.selectedTerritories?.map(({ level, id }) => [level, id]) ?? []);
     const requestedStyles = resolveStyles(effectiveNext.styles);
     const requestedBasemap = requestedStyles.basemap;
     configurationError = requestedBasemap !== "none" && !requestedStyles.protomapsApiKey?.trim()
@@ -682,9 +699,15 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
       map?.setStyle(protomapsStyleUrl(effectiveNext) ?? territoryMapStyle(effectiveNext.styles), { diff: false });
     }
     syncMapControls(effectiveNext);
-    if (mapAlreadyInitialized && countryPaddingChanged && !hasSelection(effectiveNext)) {
+    if (mapAlreadyInitialized && selectionCleared) {
+      lastNavigation = "";
+      if (effectiveNext.autoNavigate !== false && !selectingPoint && !countryFitRequestedByClick) {
+        fitCountry(MAP_NAVIGATION_DURATION, true);
+      }
+    } else if (mapAlreadyInitialized && countryPaddingChanged && !hasSelection(effectiveNext)) {
       fitCountry(COUNTRY_BOUNDS_PADDING_ANIMATION_DURATION, true);
     }
+    if (selectionChanged) countryFitRequestedByClick = false;
     syncOverlays();
     reportVisiblePointIds();
   }

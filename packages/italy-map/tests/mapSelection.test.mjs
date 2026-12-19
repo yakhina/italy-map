@@ -154,6 +154,10 @@ const regionsData = {
     type: "Feature",
     properties: { shapeID: "19", reg_istat_code: "19", reg_name: "Sicilia" },
     geometry: { type: "Polygon", coordinates: [[[12, 36], [15, 36], [15, 39], [12, 36]]] },
+  }, {
+    type: "Feature",
+    properties: { shapeID: "12", reg_istat_code: "12", reg_name: "Lazio" },
+    geometry: { type: "Polygon", coordinates: [[[11, 41], [13, 41], [13, 43], [11, 41]]] },
   }],
 };
 const provincesData = {
@@ -278,7 +282,7 @@ describe("map selection hierarchy", () => {
 
   test("selects and toggles provinces and comuni only within the selected hierarchy", async () => {
     const onTerritoriesChange = vi.fn();
-    await mount({ onTerritoriesChange });
+    const map = await mount({ onTerritoriesChange });
 
     click("regions-fill", hit("19"));
     await settle();
@@ -296,10 +300,14 @@ describe("map selection hierarchy", () => {
     ]);
 
     click("comuni-fill", hit("081001"));
-    assert.deepEqual(onTerritoriesChange.mock.calls[2][0], [
-      { level: "provinces", id: "081", label: "Trapani", code: "081" },
-    ]);
+    assert.deepEqual(onTerritoriesChange.mock.calls[2], [[], {
+      level: "comuni", id: "081001", label: "Alcamo", code: "081001",
+    }]);
+    assert.equal(map.flyToCalls.at(-1).zoom, 6.7);
+    assert.equal(map.fitBoundsCalls.length, 0);
 
+    click("provinces-fill", hit("081"));
+    await settle();
     click("comuni-fill", hit("081001"));
     click("provinces-fill", hit("081"));
     assert.deepEqual(onTerritoriesChange.mock.calls.at(-1), [[], { level: "provinces", id: "081", label: "Trapani", code: "081" }]);
@@ -479,6 +487,81 @@ describe("camera navigation", () => {
     click("", null);
 
     assert.deepEqual(map.flyToCalls, []);
+    assert.deepEqual(map.fitBoundsCalls, []);
+  });
+
+  test("fits Italy once when a controlled region is cleared after an outside click", async () => {
+    const onRegionSelect = vi.fn();
+    const padding = { top: 12, right: 24, bottom: 36, left: 48 };
+    const props = { regionSelection: undefined, selectedRegionId: "19", countryBoundsPadding: padding, onRegionSelect };
+    const map = await mount(props);
+
+    click("", null);
+    assert.deepEqual(onRegionSelect.mock.calls, [[null]]);
+    assert.deepEqual(map.fitBoundsCalls, [{
+      bounds: countryData.bbox,
+      options: { padding, absolutePadding: true, duration: 650 },
+    }]);
+
+    controller.update({ ...props, selectedRegionId: null });
+    assert.equal(map.fitBoundsCalls.length, 1);
+    controller.update({ ...props, selectedRegionId: null });
+    assert.equal(map.fitBoundsCalls.length, 1);
+  });
+
+  test("fits Italy on external clears only after the last selection is removed", async () => {
+    const props = {
+      regionSelection: undefined,
+      selectedRegionId: "19",
+      selectedTerritories: [{ level: "provinces", id: "081" }],
+      selectedPointId: "station-1",
+      points: [{ id: "station-1", coordinates: [13, 38] }],
+      countryBoundsPadding: 20,
+    };
+    const map = await mount(props);
+    controller.update({ ...props, selectedRegionId: null });
+    controller.update({ ...props, selectedRegionId: null, selectedTerritories: [] });
+    assert.equal(map.fitBoundsCalls.length, 0);
+
+    controller.update({ ...props, selectedRegionId: null, selectedTerritories: [], selectedPointId: null });
+    assert.deepEqual(map.fitBoundsCalls, [{
+      bounds: countryData.bbox,
+      options: { padding: 20, absolutePadding: true, duration: 650 },
+    }]);
+  });
+
+  test("fits Italy when a controlled region or territory alone is cleared", async () => {
+    const map = await mount({ regionSelection: undefined, selectedRegionId: "19" });
+    controller.update({ regionSelection: undefined, selectedRegionId: null });
+    assert.equal(map.fitBoundsCalls.length, 1);
+
+    controller.update({ regionSelection: undefined, selectedTerritories: [{ level: "regions", id: "19" }] });
+    controller.update({ regionSelection: undefined, selectedTerritories: [] });
+    assert.equal(map.fitBoundsCalls.length, 2);
+  });
+
+  test("does not fit Italy when switching regions or selecting a point from a region", async () => {
+    const points = [{ id: "station-1", coordinates: [13, 38] }];
+    const map = await mount({ points });
+    click("regions-fill", hit("19"));
+    click("regions-fill", hit("12"));
+    assert.equal(map.fitBoundsCalls.length, 0);
+    assert.equal(map.flyToCalls.length, 2);
+
+    click("points-hit", hit("station-1"));
+    assert.equal(map.fitBoundsCalls.length, 0);
+    assert.deepEqual(map.flyToCalls.at(-1), { center: [13, 38], zoom: 10, duration: 650 });
+
+    controller.update({ regionSelection: true, points, selectedPointId: "station-1" });
+    controller.update({ regionSelection: true, points, selectedPointId: null });
+    assert.equal(map.fitBoundsCalls.length, 1);
+  });
+
+  test("does not fit on external clear when autoNavigate is disabled", async () => {
+    const map = await mount({ regionSelection: undefined, selectedRegionId: "19", autoNavigate: false });
+    controller.update({ regionSelection: undefined, selectedRegionId: null, autoNavigate: false });
+    controller.update({ regionSelection: undefined, selectedPointId: "station-1", autoNavigate: false });
+    controller.update({ regionSelection: undefined, selectedPointId: null, autoNavigate: false });
     assert.deepEqual(map.fitBoundsCalls, []);
   });
 });
