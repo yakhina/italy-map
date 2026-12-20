@@ -87,6 +87,8 @@ export interface ItalyMapStyles {
 
 export type ItalyMapBasemap = "none" | "light" | "dark" | "white" | "grayscale" | "black";
 
+type TerritorySelectionZoom = number | "default" | "fitBounds";
+
 export interface ItalyMapProps {
   styles?: ItalyMapStyles;
   /** Enables internal click selection. False disables it; omission preserves the legacy controlled selection API. */
@@ -107,15 +109,15 @@ export interface ItalyMapProps {
   onPointSelect?: (pointId: string) => void;
   /** Reports IDs of valid points whose coordinates are inside the current map viewport. */
   onVisiblePointsChange?: (pointIds: string[]) => void;
-  /** Overrides the default camera zoom when a region is selected. */
-  regionSelectionZoom?: number;
-  /** Overrides the default camera zoom when a province is selected. */
-  provinceSelectionZoom?: number;
-  /** Overrides the default camera zoom when showing selected communes, including the basemap default. */
-  communeViewZoom?: number;
+  /** Sets the region zoom, uses the library default, or fits the region bounds. */
+  regionSelectionZoom?: TerritorySelectionZoom;
+  /** Sets the province zoom, uses the library default, or fits the province bounds. */
+  provinceSelectionZoom?: TerritorySelectionZoom;
+  /** Sets the commune zoom, uses the library default, or fits the selected commune bounds. */
+  communeViewZoom?: TerritorySelectionZoom;
   /** Overrides the minimum camera zoom when a point is selected, including the basemap default. */
   pointSelectionMinZoom?: number;
-  /** Padding used when fitting the country bounds. Defaults to the library value. */
+  /** Padding used when fitting the country or selected territory bounds. */
   countryBoundsPadding?: number | PaddingOptions;
   autoNavigate?: boolean;
   interactive?: boolean;

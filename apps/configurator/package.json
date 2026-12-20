@@ -1,7 +1,7 @@
 {
   "name": "@react-italy-map/configurator",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.0.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "italy-map": "0.0.1",
+    "italy-map": "0.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   }

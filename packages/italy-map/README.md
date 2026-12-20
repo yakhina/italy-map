@@ -85,13 +85,23 @@ By default, selecting a territory or point navigates the camera. Set `autoNaviga
 
 | Prop | Default | Description |
 | --- | ---: | --- |
-| `regionSelectionZoom` | `6.7` | Zoom when a region is selected |
-| `provinceSelectionZoom` | `8` | Zoom when a province is selected |
-| `communeViewZoom` | `10` | Zoom when selected comuni are shown |
+| `regionSelectionZoom` | `6.7` | Region camera zoom or bounds mode |
+| `provinceSelectionZoom` | `8` | Province camera zoom or bounds mode |
+| `communeViewZoom` | `10` | Comune camera zoom or bounds mode |
 | `pointSelectionMinZoom` | `10` without basemap; `12` with basemap | Minimum zoom when a point is selected |
-| `countryBoundsPadding` | Library default | Padding used when fitting the country bounds |
+| `countryBoundsPadding` | Library default | Padding used when fitting the country or selected territory bounds |
 
-Each zoom prop can override its default.
+`regionSelectionZoom`, `provinceSelectionZoom`, and `communeViewZoom` accept a number, `"default"`, or `"fitBounds"`. A number uses a fixed zoom. Omitting the prop or passing `"default"` uses the library constant. `"fitBounds"` fits the selected geometry to the viewport using `countryBoundsPadding`. When multiple comuni are selected, their combined bounds are fitted.
+
+```tsx
+<ItalyMap
+  regionSelection
+  regionSelectionZoom="fitBounds"
+  provinceSelectionZoom={8}
+  communeViewZoom="default"
+  countryBoundsPadding={{ top: 60, right: 12, bottom: 12, left: 12 }}
+/>
+```
 
 ## Points
 

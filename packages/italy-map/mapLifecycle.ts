@@ -360,7 +360,23 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     const target = navigationTarget(geography.regions?.features ?? [], validPoints(props.points), regionId, pointId);
     const pointTarget = target?.kind === "point" ? target : null;
     const geometry = selection?.geometry ?? (target?.kind === "region" ? target.region.geometry : null);
-    const key = pointTarget ? pointTarget.key : selection ? `territories:${selection.key}` : target?.key;
+    const hasBasemap = resolveStyles(props.styles).basemap !== "none";
+    const zoomSetting = selectedCommunes.length
+      ? props.communeViewZoom
+      : selectedProvinces.length
+        ? props.provinceSelectionZoom
+        : props.regionSelectionZoom;
+    const defaultZoom = selectedCommunes.length
+      ? (hasBasemap ? COMMUNE_VIEW_ZOOM_BASEMAP : COMMUNE_VIEW_ZOOM)
+      : selectedProvinces.length
+        ? PROVINCE_SELECTION_ZOOM
+        : REGION_SELECTION_ZOOM;
+    const selectionZoom = zoomSetting === undefined || zoomSetting === "default" ? defaultZoom : zoomSetting;
+    if (selectionZoom === "fitBounds" && cameraTerritories.length && !selection && !pointTarget) return;
+    const targetKey = pointTarget ? pointTarget.key : selection ? `territories:${selection.key}` : target?.key;
+    const key = !targetKey || pointTarget
+      ? targetKey
+      : `${targetKey}:zoom:${selectionZoom}${selectionZoom === "fitBounds" ? `:${paddingValues(countryBoundsPadding()).join(",")}` : ""}`;
     if (!key) {
       lastNavigation = "";
       return;
@@ -371,7 +387,6 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches
       ? NO_ANIMATION_DURATION
       : MAP_NAVIGATION_DURATION;
-    const hasBasemap = resolveStyles(props.styles).basemap !== "none";
     if (pointTarget) {
       const minimumZoom = props.pointSelectionMinZoom
         ?? (hasBasemap ? POINT_SELECTION_MIN_ZOOM_BASEMAP : POINT_SELECTION_MIN_ZOOM);
@@ -381,17 +396,14 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
 
     const bounds = geometry && geometryBounds(geometry);
     if (bounds) {
+      if (selectionZoom === "fitBounds") {
+        map.fitBounds(bounds, { padding: countryBoundsPadding(), absolutePadding: true, duration });
+        return;
+      }
       const center: [number, number] = [
         (bounds[0][0] + bounds[1][0]) / 2,
         (bounds[0][1] + bounds[1][1]) / 2,
       ];
-      const communeViewZoom = props.communeViewZoom
-        ?? (hasBasemap ? COMMUNE_VIEW_ZOOM_BASEMAP : COMMUNE_VIEW_ZOOM);
-      const selectionZoom = selectedCommunes.length
-        ? communeViewZoom
-        : selectedProvinces.length
-          ? props.provinceSelectionZoom ?? PROVINCE_SELECTION_ZOOM
-          : props.regionSelectionZoom ?? REGION_SELECTION_ZOOM;
       map.flyTo({
         center,
         zoom: selectionZoom,

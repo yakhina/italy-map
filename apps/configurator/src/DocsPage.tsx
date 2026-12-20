@@ -63,6 +63,14 @@ mapRef.current?.selectTerritory({ level: "provinces", id: "081" });
 mapRef.current?.selectTerritory({ level: "comuni", id: "081001" });
 mapRef.current?.selectTerritory(null); // clear selection`;
 
+const navigationCode = `<ItalyMap
+  regionSelection
+  regionSelectionZoom="fitBounds"
+  provinceSelectionZoom={8}
+  communeViewZoom="default"
+  countryBoundsPadding={{ top: 60, right: 12, bottom: 12, left: 12 }}
+/>`;
+
 const pointsCode = `const points = [
   {
     id: "trapani-station",
@@ -108,13 +116,13 @@ const apiRows = [
   ["selectedPointId", "string | null", "ID of the point shown as selected."],
   ["onPointSelect", "(id: string) => void", "Called when a point is clicked."],
   ["onVisiblePointsChange", "(ids: string[]) => void", "Reports valid point IDs inside the viewport."],
-  ["regionSelectionZoom", "number", "Overrides the region camera zoom. Default: 6.7."],
-  ["provinceSelectionZoom", "number", "Overrides the province camera zoom. Default: 8."],
-  ["communeViewZoom", "number", "Overrides the commune camera zoom. Default: 10."],
+  ["regionSelectionZoom", 'number | "default" | "fitBounds"', "Region camera mode. Default: 6.7."],
+  ["provinceSelectionZoom", 'number | "default" | "fitBounds"', "Province camera mode. Default: 8."],
+  ["communeViewZoom", 'number | "default" | "fitBounds"', "Comune camera mode. Default: 10."],
   ["pointSelectionMinZoom", "number", "Overrides the minimum point zoom. Defaults: 10 without basemap, 12 with basemap."],
   ["autoNavigate", "boolean", "Set false to keep the camera where it is when selection changes."],
   ["interactive", "boolean", "Set false to disable map pan and zoom gestures."],
-  ["countryBoundsPadding", "number | PaddingOptions", "Padding applied when fitting the country bounds."],
+  ["countryBoundsPadding", "number | PaddingOptions", "Padding applied when fitting the country or selected territory bounds."],
 ] as const;
 
 function CodeBlock({ children }: { children: string }) {
@@ -240,7 +248,7 @@ export function DocsPage() {
 
           <section className="docs-section" id="navigation">
             <div className="docs-section__heading"><span>03</span><h2>Navigation</h2></div>
-            <p>By default, selecting an area or point moves the camera to it. Supply a zoom prop to override the corresponding default.</p>
+            <p>By default, selecting an area or point moves the camera to it. Territory zoom props accept a number for a fixed zoom, <code>"default"</code> for the library constant, or <code>"fitBounds"</code> to fit the selected geometry to the viewport.</p>
             <div className="docs-table-wrap">
               <table className="docs-table">
                 <thead><tr><th>Selection</th><th>Default zoom</th><th>Override</th></tr></thead>
@@ -252,6 +260,8 @@ export function DocsPage() {
                 </tbody>
               </table>
             </div>
+            <p>Omitting a territory zoom prop also uses its default. In <code>"fitBounds"</code> mode, <code>countryBoundsPadding</code> applies to the selected territory. Multiple selected comuni are fitted together.</p>
+            <CodeBlock>{navigationCode}</CodeBlock>
             <p><code>autoNavigate={"{false}"}</code> disables camera movement while preserving selection. <code>interactive={"{false}"}</code> disables pan and zoom gestures; map selection remains available.</p>
           </section>
 
