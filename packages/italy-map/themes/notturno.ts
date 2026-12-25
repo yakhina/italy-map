@@ -10,7 +10,7 @@ export const notturnoStyles = {
     fillOpacity: 0.2,
     selectedFill: "rgba(182, 68, 243, 0.35)",
     border: "rgba(182, 68, 243, 0.6)",
-    borderWidth: 1.2,
+    borderWidth: 0,
     borderStyle: "solid",
     borderDashArray: [2, 2],
     borderOpacity: 1,

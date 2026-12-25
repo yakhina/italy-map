@@ -10,7 +10,7 @@ export const cartaStyles = {
     fillOpacity: 1,
     selectedFill: "#ce6844",
     border: "#8b551d",
-    borderWidth: 1.2,
+    borderWidth: 0,
     borderStyle: "solid",
     borderDashArray: [2, 2],
     borderOpacity: 1,

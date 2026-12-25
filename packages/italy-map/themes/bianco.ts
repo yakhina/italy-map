@@ -10,7 +10,7 @@ export const biancoStyles = {
     fillOpacity: 0.2,
     selectedFill: "rgba(77, 77, 77, 0.2)",
     border: "#555b60",
-    borderWidth: 1.2,
+    borderWidth: 0,
     borderStyle: "solid",
     borderDashArray: [2, 2],
     borderOpacity: 1,

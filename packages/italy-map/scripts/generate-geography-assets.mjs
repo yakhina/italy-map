@@ -1,3 +1,4 @@
+import { simplifyOverview } from "./simplify-overview.mjs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,6 +24,11 @@ async function writeCollections(directory, source, groups, fileName) {
 }
 
 await rm(generatedRoot, { recursive: true, force: true });
+await mkdir(generatedRoot, { recursive: true });
+for (const name of ["italy-country.geojson", "limits_IT_regions.geojson"]) {
+  const source = await readFeatureCollection(join(assetsRoot, name));
+  await writeFile(join(generatedRoot, name), JSON.stringify(simplifyOverview(source)));
+}
 
 const provinceSource = await readFeatureCollection(join(assetsRoot, "limits_IT_provinces.geojson"));
 const provincesByRegion = new Map();

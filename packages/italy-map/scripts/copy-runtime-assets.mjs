@@ -3,12 +3,15 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const packageRoot = fileURLToPath(new URL("..", import.meta.url));
-const sourceAssets = join(packageRoot, "assets");
+const sourceAssets = join(packageRoot, "assets", "generated");
 const destinationAssets = join(packageRoot, "dist", "assets");
 
 await rm(destinationAssets, { recursive: true, force: true });
 await mkdir(destinationAssets, { recursive: true });
 
-for (const asset of ["italy-country.geojson", "limits_IT_regions.geojson", "generated"]) {
-  await cp(join(sourceAssets, asset), join(destinationAssets, asset), { recursive: true });
+for (const file of ["italy-country.geojson", "limits_IT_regions.geojson"]) {
+  await cp(join(sourceAssets, file), join(destinationAssets, file));
+}
+for (const directory of ["provinces", "municipalities"]) {
+  await cp(join(sourceAssets, directory), join(destinationAssets, "generated", directory), { recursive: true });
 }

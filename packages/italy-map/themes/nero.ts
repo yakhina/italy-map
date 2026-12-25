@@ -10,7 +10,7 @@ export const neroStyles = {
     fillOpacity: 0.2,
     selectedFill: "rgba(216, 224, 229, 0.2)",
     border: "#aeb4b9",
-    borderWidth: 1.2,
+    borderWidth: 0,
     borderStyle: "solid",
     borderDashArray: [2, 2],
     borderOpacity: 1,

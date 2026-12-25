@@ -10,7 +10,7 @@ export const celesteStyles = {
     fillOpacity: 1,
     selectedFill: "#0877c9",
     border: "#102d61",
-    borderWidth: 1.2,
+    borderWidth: 0,
     borderStyle: "solid",
     borderDashArray: [2, 2],
     borderOpacity: 1,

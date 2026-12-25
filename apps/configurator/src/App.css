@@ -111,7 +111,7 @@
 }
 
 .theme-select {
-  width: min(186px, 42vw);
+  width: 120px;
   height: 38px;
   padding: 8px 36px 8px 10px;
   border: 1px solid color-mix(in srgb, var(--italy-map-regions-border, #102d61) 55%, transparent);
@@ -522,7 +522,7 @@
   }
 
   .theme-select {
-    width: 100px;
+    width: 110px;
     font-size: 14px;
   }
 
@@ -553,7 +553,7 @@
   }
 
   .theme-select {
-    width: 100px;
+    width: 110px;
     font-size: 14px;
   }
 
