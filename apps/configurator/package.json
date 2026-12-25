@@ -10,7 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "italy-map": "0.0.3",
+    "italy-map": "0.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   }
