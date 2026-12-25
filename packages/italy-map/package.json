@@ -1,6 +1,6 @@
 {
   "name": "italy-map",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "description": "Interactive React map of Italy with hierarchical territory selection, themes, and points.",
   "license": "MIT",
   "keywords": [

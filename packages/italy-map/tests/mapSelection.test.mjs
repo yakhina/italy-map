@@ -97,6 +97,7 @@ vi.mock("maplibre-gl", () => {
       this.sources.set(id, source);
     }
 
+    removeLayer(id) { this.layers.delete(id); }
     addLayer(layer) { this.layers.set(layer.id, layer); }
 
     queryRenderedFeatures(_point, options) {
@@ -654,6 +655,55 @@ describe("map events and geography callbacks", () => {
     await settle();
     assert.equal(onTerritoriesLoad.mock.calls.length, loadCallCount);
     assert.equal(onVisiblePointsChange.mock.calls.length, 3);
+  });
+
+  test("defers Protomaps until a country frame and keeps current overlays above it", async () => {
+    const map = await mount({ styles: { basemap: "dark", protomapsApiKey: "test-key" } });
+    assert.equal(typeof map.options.style, "object");
+    map.isSourceLoaded = () => false;
+    map.fire("render");
+    assert.equal(map.setStyleCalls.length, 0);
+    click("regions-fill", hit("19"));
+    await settle();
+    const flights = map.flyToCalls.length;
+    map.isSourceLoaded = id => id === "country";
+    map.fire("render");
+    map.fire("render");
+    await settle();
+    assert.equal(map.setStyleCalls.length, 1);
+    const { style, options } = map.setStyleCalls[0];
+    assert.match(style, /styles\/v5\/dark\//);
+    assert.equal(options.diff, true);
+    const merged = options.transformStyle(
+      { sources: { regions: {} }, layers: [{ id: "map-background" }, { id: "regions-fill" }] },
+      { sources: { basemap: {} }, layers: [{ id: "roads" }] },
+    );
+    assert.deepEqual(merged.layers.map(layer => layer.id), ["roads", "regions-fill"]);
+    assert.deepEqual(Object.keys(merged.sources), ["basemap", "regions"]);
+    assert.equal(map.flyToCalls.length, flights);
+    assert.equal(mocks.loadRegionalProvinces.mock.calls.length, 1);
+  });
+
+  test("reveals the basemap from the custom background without fading territories", async () => {
+    const map = await mount({ styles: {
+      basemap: "dark", protomapsApiKey: "test-key",
+      background: { color: "#123456", opacity: 0 }, country: { fill: "#abcdef" },
+    } });
+    assert.equal(map.canvas.style.backgroundColor, "#123456");
+    map.isSourceLoaded = () => true;
+    map.fire("render");
+    await settle();
+    const id = "italy-map-basemap-cover";
+    const cover = map.getLayer(id);
+    assert.equal(cover.paint["background-color"], "#123456");
+    assert.equal(cover.paint["background-opacity"], 1);
+    assert.equal(cover.paint["background-opacity-transition"].duration, 200);
+    const paint = vi.spyOn(map, "setPaintProperty");
+    map.fire("idle");
+    assert.deepEqual(paint.mock.calls, [[id, "background-opacity", 0]]);
+    map.fire("idle");
+    assert.equal(map.getLayer(id), undefined);
+    assert.ok(map.getLayer("regions-fill"));
   });
 
   test("restores overlay layers when the basemap style changes", async () => {

@@ -34,6 +34,9 @@ import { loadRegionalProvinces } from "./regionalProvinces";
 const MAPLIBRE_ATTRIBUTION = '<a href="https://maplibre.org/" target="_blank">MapLibre</a>';
 const OSM_ATTRIBUTION = '<a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap</a>';
 
+const BASEMAP_COVER = "italy-map-basemap-cover";
+const BASEMAP_FADE_MS = 200;
+
 function protomapsStyleUrl(props: ItalyMapProps | undefined): string | null {
   const styles = resolveStyles(props?.styles);
   const flavor = styles.basemap;
@@ -99,6 +102,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
   let mapError: string | null = null;
   let configurationError: string | null = null;
   let styleReady = false;
+  let loadingBasemap = false;
   let attributionControl: AttributionControl | null = null;
   let attributionControlSignature: string | null = null;
   let logoControl: LogoControl | null = null;
@@ -437,9 +441,66 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     syncOverlays();
   }
 
+  /** Start Protomaps after the first frame with administrative geometry. */
+  function onTerritoryRender() {
+    if (!map || !styleReady || !map.getSource("country") || !map.isSourceLoaded("country")) return;
+    map.off("render", onTerritoryRender);
+    const url = protomapsStyleUrl(props);
+    if (!url) return;
+
+    // Keep the live overlays interactive while MapLibre fetches the basemap.
+    loadingBasemap = true;
+    map.setStyle(url, {
+      diff: true,
+      transformStyle(previous, next) {
+        if (!previous) return next;
+        return {
+          ...next,
+          sources: { ...next.sources, ...previous.sources },
+          layers: [...next.layers, ...previous.layers.filter(layer => layer.id !== "map-background")],
+        };
+      },
+    });
+  }
+
+  function revealBasemap() {
+    if (!map) return;
+    map.off("idle", revealBasemap);
+    if (!map.getLayer(BASEMAP_COVER)) return;
+    map.setPaintProperty(BASEMAP_COVER, "background-opacity", 0);
+    map.on("idle", removeBasemapCover);
+  }
+
+  function removeBasemapCover() {
+    if (!map) return;
+    map.off("idle", removeBasemapCover);
+    if (map.getLayer(BASEMAP_COVER)) map.removeLayer(BASEMAP_COVER);
+  }
+
+  function cancelBasemapFade() {
+    map?.off("idle", revealBasemap);
+    map?.off("idle", removeBasemapCover);
+  }
+
   /** Restores overlays after a style load and reapplies the latest props. */
   function onStyleLoad() {
     styleReady = true;
+    if (loadingBasemap && map) {
+      loadingBasemap = false;
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        // restoreLayers moves all administrative layers above this temporary background.
+        map.addLayer({
+          id: BASEMAP_COVER,
+          type: "background",
+          paint: {
+            "background-color": resolveStyles(props?.styles).background.color,
+            "background-opacity": 1,
+            "background-opacity-transition": { duration: BASEMAP_FADE_MS, delay: 0 },
+          },
+        });
+        map.on("idle", revealBasemap);
+      }
+    }
     previousPointData = "";
     lastLabelTextSizes = {};
     syncMapControls(props);
@@ -685,7 +746,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
         setWorkerUrl(workerUrl);
         map = new Map({
           container,
-          style: protomapsStyleUrl(props) ?? territoryMapStyle(props?.styles),
+          style: territoryMapStyle(props?.styles),
           bounds: countryBounds,
           fitBoundsOptions: { padding: nextPadding, absolutePadding: true },
           attributionControl: false,
@@ -697,6 +758,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
         return;
       }
       map.on("style.load", onStyleLoad);
+      if (protomapsStyleUrl(props)) map.on("render", onTerritoryRender);
       map.on("error", onMapError);
       map.on("click", onClick);
       map.on("mousemove", onMouseMove);
@@ -707,8 +769,17 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
       syncMapControls(effectiveNext);
     }
     if (mapAlreadyInitialized && basemapChanged) {
+      map?.off("render", onTerritoryRender);
+      cancelBasemapFade();
       styleReady = false;
-      map?.setStyle(protomapsStyleUrl(effectiveNext) ?? territoryMapStyle(effectiveNext.styles), { diff: false });
+      const url = protomapsStyleUrl(effectiveNext);
+      loadingBasemap = Boolean(url);
+      map?.setStyle(url ?? territoryMapStyle(effectiveNext.styles), { diff: false });
+    }
+    if (map) {
+      const color = requestedStyles.background.color;
+      map.getCanvas().style.backgroundColor = protomapsStyleUrl(effectiveNext) ? color : "";
+      if (styleReady && map.getLayer(BASEMAP_COVER)) map.setPaintProperty(BASEMAP_COVER, "background-color", color);
     }
     syncMapControls(effectiveNext);
     if (mapAlreadyInitialized && selectionCleared) {
@@ -788,6 +859,8 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
       if (resizeFitTimer !== undefined) window.clearTimeout(resizeFitTimer);
       observer.disconnect();
       if (!map) return;
+      map.off("render", onTerritoryRender);
+      cancelBasemapFade();
       map.off("style.load", onStyleLoad);
       map.off("error", onMapError);
       map.off("click", onClick);
