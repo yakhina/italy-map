@@ -39,6 +39,11 @@ const OSM_ATTRIBUTION = '<a href="https://www.openstreetmap.org/copyright" targe
 const BASEMAP_COVER = "italy-map-basemap-cover";
 const BASEMAP_FADE_MS = 200;
 
+function yieldBeforeMapCreation(): Promise<void> {
+  const { scheduler } = globalThis as typeof globalThis & { scheduler?: { yield?: () => Promise<void> } };
+  return scheduler?.yield?.() ?? new Promise<void>(resolve => setTimeout(resolve, 0));
+}
+
 function protomapsStyleUrl(props: ItalyMapProps | undefined): string | null {
   const styles = resolveStyles(props?.styles);
   const flavor = styles.basemap;
@@ -886,9 +891,12 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
   });
 
   void loadGeography(regionsUrl, abort.signal).then(
-    data => {
+    async data => {
       if (abort.signal.aborted) return;
       const regions = normalizeTerritories(data);
+      // Keep the startup gate closed during the yield, even if React updates props.
+      await yieldBeforeMapCreation();
+      if (abort.signal.aborted) return;
       geography.regions = regions;
       if (incomingProps) update(incomingProps);
       props?.onTerritoriesLoad?.("regions", territoryOptions("regions", regions));

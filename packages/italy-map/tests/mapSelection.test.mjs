@@ -213,6 +213,7 @@ beforeEach(() => {
     }
     observe() { this.observed = true; }
   });
+  vi.stubGlobal("scheduler", { yield: vi.fn(async () => {}) });
   vi.stubGlobal("window", {
     matchMedia: () => ({ matches: false }),
     setTimeout: vi.fn(() => 123),
@@ -1276,4 +1277,50 @@ test("waits for parsed regions and ignores a replaced basemap request during sta
   assert.equal(mocks.map.options.style.layers[0].paint["background-color"], "#123456");
   assert.equal(mocks.map.getLayer("italy-map-basemap-cover"), undefined);
   assert.equal(fetch.mock.calls.length, 2);
+});
+
+test("uses the latest props after yielding between region parsing and WebGL startup", async () => {
+  const resume = Promise.withResolvers();
+  scheduler.yield.mockReturnValue(resume.promise);
+  const { mountMap } = await import("../mapLifecycle.ts");
+  controller = mountMap({ clientWidth: 800, clientHeight: 600 }, mocks.setError);
+  const latest = vi.fn();
+  controller.update({ regionSelection: true });
+  await settle();
+  assert.equal(scheduler.yield.mock.calls.length, 1);
+  controller.update({ countryBoundsPadding: 23, onTerritoriesLoad: latest });
+  assert.equal(mocks.mapInstances, 0);
+  resume.resolve();
+  await settle();
+  assert.equal(mocks.mapInstances, 1);
+  assert.equal(mocks.map.options.fitBoundsOptions.padding, 23);
+  assert.deepEqual(latest.mock.calls.map(([level]) => level), ["regions"]);
+});
+
+test("disposal during the startup yield prevents WebGL creation and region callbacks", async () => {
+  const resume = Promise.withResolvers();
+  scheduler.yield.mockReturnValue(resume.promise);
+  const { mountMap } = await import("../mapLifecycle.ts");
+  const instance = mountMap({ clientWidth: 800, clientHeight: 600 }, mocks.setError);
+  const loaded = vi.fn();
+  instance.update({ onTerritoriesLoad: loaded });
+  await settle();
+  assert.equal(scheduler.yield.mock.calls.length, 1);
+  instance.dispose();
+  resume.resolve();
+  await settle();
+  assert.equal(mocks.mapInstances, 0);
+  assert.deepEqual(loaded.mock.calls.map(([level]) => level), ["country"]);
+});
+
+test("starts in a separate timer task when scheduler.yield is unavailable", async () => {
+  vi.stubGlobal("scheduler", undefined);
+  const { mountMap } = await import("../mapLifecycle.ts");
+  controller = mountMap({ clientWidth: 800, clientHeight: 600 }, mocks.setError);
+  controller.update({});
+  await settle();
+  assert.equal(mocks.mapInstances, 0);
+  await settle();
+  assert.equal(mocks.mapInstances, 1);
+  assert.ok(mocks.map.getLayer("regions-fill"));
 });
