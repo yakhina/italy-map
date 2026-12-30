@@ -20,7 +20,7 @@
         }
 
         preload("fonts/Noto%20Sans%20Regular/0-255.pbf");
-        if (document.currentScript.hasAttribute("data-basemap") && (!route || route === "index.html")) {
+        if (document.currentScript.hasAttribute("data-basemap") && route === "train-stations-example") {
           const density = window.devicePixelRatio > 1 ? "@2x" : "";
           preload("sprites/v4/dark" + density + ".json");
         }

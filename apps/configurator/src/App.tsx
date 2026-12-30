@@ -20,9 +20,9 @@ const PAGE_FADE_OUT_DURATION = 120;
 const PAGE_FADE_IN_DURATION = 220;
 
 const defaultThemeByPage: Record<AppPage, ItalyMapThemeId> = {
-  home: "notturno",
-  regions: "carta",
-  stations: "bianco",
+  home: "carta",
+  regions: "bianco",
+  stations: "notturno",
   docs: defaultThemeId,
 };
 
