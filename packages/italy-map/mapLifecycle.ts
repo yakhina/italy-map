@@ -4,8 +4,9 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import countryUrl from "./assets/italy-country.geojson?url";
 import regionsUrl from "./assets/limits_IT_regions.geojson?url";
 import type { Feature, FeatureCollection } from "geojson";
-import { geometryBounds, loadGeography, normalizeTerritories, regionId } from "./geography";
+import { geometryBounds, loadGeography, normalizeTerritories } from "./geography";
 import { paintLayers, restoreLayers, updatePointSource, syncSelectionSources } from "./layers";
+import { cameraChanged, hasSelectionChanged, pointsChanged, styleChanges } from "./mapChanges";
 import { validPoints } from "./points";
 import { navigationTarget, territoryNavigation, toggleTerritory } from "./selection";
 import { territoryMapStyle, resolveStyles } from "./styles";
@@ -44,13 +45,6 @@ function protomapsStyleUrl(props: ItalyMapProps | undefined): string | null {
   const apiKey = styles.protomapsApiKey?.trim();
   if (flavor === "none" || !apiKey) return null;
   return `https://api.protomaps.com/styles/v5/${flavor}/${styles.language}.json?key=${encodeURIComponent(apiKey)}`;
-}
-
-function basemapIdentity(props: ItalyMapProps | undefined): string {
-  const styles = resolveStyles(props?.styles);
-  const flavor = styles.basemap;
-  if (flavor === "none") return "none";
-  return `${flavor}:${styles.language}:${styles.protomapsApiKey?.trim() ?? ""}`;
 }
 
 function paddingValues(padding: number | PaddingOptions): [number, number, number, number] {
@@ -96,6 +90,9 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
   let map: Map | undefined;
   let incomingProps: ItalyMapProps | undefined;
   let props: ItalyMapProps | undefined;
+  let previousStyles: ReturnType<typeof resolveStyles> | undefined;
+  let previousPoints: NonNullable<ItalyMapProps["points"]> = [];
+  let appliedInteractive: boolean | undefined;
   let internalSelectedRegionId: string | null = null;
   let internalSelectedTerritories: Territory[] = [];
   const geography: Partial<Record<TerritoryLevel, FeatureCollection>> = {};
@@ -416,20 +413,31 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     }
   }
 
-  /** Synchronizes point data, paint, interaction handlers, and camera once the overlay layers exist. */
-  function syncOverlays() {
+  /** Interaction handlers belong to the map and survive style replacement. */
+  function syncInteraction() {
     if (!map || !styleReady || !props) return;
+    const enabled = props.interactive !== false;
+    if (enabled === appliedInteractive) return;
+    appliedInteractive = enabled;
 
     const handlers = [
       map.dragPan, map.scrollZoom, map.boxZoom, map.dragRotate, map.keyboard,
       map.doubleClickZoom, map.touchZoomRotate, map.touchPitch,
     ];
     for (const handler of handlers) {
-      if (props.interactive === false) handler.disable();
+      if (!enabled) handler.disable();
       else handler.enable();
     }
+  }
 
+  function paintOverlays() {
+    if (!map || !styleReady || !props) return;
     paintLayers(map, props, hover, hoverProvince, hoverComune);
+  }
+
+  function syncOverlays() {
+    if (!map || !styleReady || !props) return;
+    paintOverlays();
     updateLabelTextSizes();
     navigate(props.selectedRegionId, null);
   }
@@ -441,12 +449,15 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     syncOverlays();
   }
 
+  let readyBasemap: StyleSpecification | undefined;
   let initialStyleRequest: AbortController | undefined;
   let initialStyle: Promise<StyleSpecification | undefined> | undefined;
 
   // Fetch alongside the two GeoJSON requests, independently of MapLibre startup.
   function preloadBasemap(url: string | null) {
     initialStyleRequest?.abort();
+    initialStyleRequest = undefined;
+    readyBasemap = undefined;
     initialStyle = undefined;
     if (!url) return;
     const request = new AbortController();
@@ -458,12 +469,13 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
         if (style?.version !== 8 || !Array.isArray(style.layers) || !style.sources) {
           throw new Error("Invalid basemap style");
         }
+        if (!request.signal.aborted && !map) readyBasemap = style;
         return style;
       })
       .catch(() => undefined);
   }
 
-  /** Apply the prefetched style only after the administrative map has rendered. */
+  /** A slow basemap must not delay the first administrative frame. */
   async function onTerritoryRender() {
     if (!map || !styleReady || !map.getSource("country") || !map.isSourceLoaded("country")) return;
     map.off("render", onTerritoryRender);
@@ -531,13 +543,15 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
       }
     }
     lastLabelTextSizes = {};
-    if (!map || !props || !incomingProps) return;
-    // Rebuild sources and layers first. update() applies the latest props and paints once.
-    restoreLayers(map, geography, validPoints(props.points), props.styles);
-    update(incomingProps);
+    if (!map || !props) return;
+    // A replacement style can lose every source and layer even with identical props.
+    syncMapControls();
+    syncInteraction();
+    restore();
+    reportVisiblePointIds();
   }
 
-  /** Surfaces MapLibre failures while keeping successfully loaded overlays available. */
+  /** Surfaces resource failures without discarding loaded layers. */
   function onMapError(_event: ErrorEvent) {
     mapError = "MapLibre could not load a map resource.";
     reportErrors();
@@ -651,7 +665,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
       hover = nextRegion;
       hoverProvince = nextProvince;
       hoverComune = nextComune;
-      syncOverlays();
+      paintOverlays();
     }
   }
 
@@ -661,12 +675,13 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     hover = null;
     hoverProvince = null;
     hoverComune = null;
-    syncOverlays();
+    paintOverlays();
   }
 
   /** Applies controlled or internal selections and styles, creating the map once country bounds are ready. */
   function update(next: ItalyMapProps) {
     incomingProps = next;
+    const clearingHover = next.regionSelection === false && !!(hover || hoverProvince || hoverComune);
     if (next.regionSelection === false) {
       internalSelectedRegionId = null;
       internalSelectedTerritories = [];
@@ -688,22 +703,31 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     const countryPaddingChanged = props !== undefined && !samePadding(previousPadding, nextPadding);
     const mapAlreadyInitialized = map !== undefined;
     const selectionCleared = hasSelection(props) && !hasSelection(effectiveNext);
-    const basemapChanged = props !== undefined && basemapIdentity(props) !== basemapIdentity(effectiveNext);
     const selectedRegionChanged = props?.selectedRegionId !== effectiveNext.selectedRegionId;
     const selectedProvinceChanged = selectedProvinceId() !== selectedProvinceId(effectiveNext);
-    const selectionChanged = selectedRegionChanged
-      || props?.selectedPointId !== effectiveNext.selectedPointId
-      || JSON.stringify(props?.selectedTerritories?.map(({ level, id }) => [level, id]) ?? [])
-        !== JSON.stringify(effectiveNext.selectedTerritories?.map(({ level, id }) => [level, id]) ?? []);
+    const selectionChanged = hasSelectionChanged(props, effectiveNext);
     const requestedStyles = resolveStyles(effectiveNext.styles);
+    const changes = styleChanges(previousStyles, requestedStyles);
+    const basemapChanged = changes.basemap;
+    const shouldNavigate = selectionChanged || countryPaddingChanged || cameraChanged(props, effectiveNext);
+    const visibilityChanged = Boolean(props?.onVisiblePointsChange) !== Boolean(effectiveNext.onVisiblePointsChange);
+    if (changes.paint || changes.controls) {
+      // Snapshot mutable dash arrays and label expressions without retaining caller objects.
+      previousStyles = structuredClone(requestedStyles);
+    }
     const requestedBasemap = requestedStyles.basemap;
     configurationError = requestedBasemap !== "none" && !requestedStyles.protomapsApiKey?.trim()
       ? "A Protomaps API key is required when a Protomaps basemap is enabled."
       : null;
     if (!map && (!props || basemapChanged)) preloadBasemap(protomapsStyleUrl(effectiveNext));
+    // Always retain fresh callbacks, even when no MapLibre work is needed.
     props = effectiveNext;
-    if (map?.getSource("points")) {
-      updatePointSource(map, validPoints(effectiveNext.points));
+    const dataChanged = pointsChanged(previousPoints, props.points);
+    if (dataChanged) {
+      previousPoints = (props.points ?? []).map(({ id, coordinates, label, description }) => ({
+        id, coordinates: [coordinates?.[0], coordinates?.[1]], label, description,
+      }));
+      if (map && styleReady) updatePointSource(map, validPoints(props.points));
     }
 
     if (selectedRegionChanged) {
@@ -769,10 +793,15 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     reportErrors();
     if (!map) {
       try {
+        // Use the parsed style immediately when available, without awaiting the network.
+        const style = readyBasemap
+          ? latinBasemapLabels(readyBasemap, requestedStyles.language)
+          : territoryMapStyle(effectiveNext.styles);
+        loadingBasemap = Boolean(readyBasemap);
         setWorkerUrl(workerUrl);
         map = new Map({
           container,
-          style: territoryMapStyle(props?.styles),
+          style,
           bounds: countryBounds,
           fitBoundsOptions: { padding: nextPadding, absolutePadding: true },
           attributionControl: false,
@@ -784,7 +813,13 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
         return;
       }
       map.on("style.load", onStyleLoad);
-      if (protomapsStyleUrl(props)) map.on("render", onTerritoryRender);
+      if (readyBasemap) {
+        readyBasemap = undefined;
+        initialStyle = undefined;
+        initialStyleRequest = undefined;
+      } else if (initialStyle) {
+        map.on("render", onTerritoryRender);
+      }
       map.on("error", onMapError);
       map.on("click", onClick);
       map.on("mousemove", onMouseMove);
@@ -792,7 +827,6 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
       map.on("resize", onMapResize);
       map.on("zoomstart", onZoomStart);
       map.getCanvas().addEventListener("mouseleave", leave);
-      syncMapControls(effectiveNext);
     }
     if (mapAlreadyInitialized && basemapChanged) {
       preloadBasemap(null);
@@ -806,12 +840,12 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
         transformStyle: url ? (_, style) => latinBasemapLabels(style, requestedStyles.language) : undefined,
       });
     }
-    if (map) {
+    if (map && (!mapAlreadyInitialized || changes.background)) {
       const color = requestedStyles.background.color;
       map.getCanvas().style.backgroundColor = protomapsStyleUrl(effectiveNext) ? color : "";
       if (styleReady && map.getLayer(BASEMAP_COVER)) map.setPaintProperty(BASEMAP_COVER, "background-color", color);
     }
-    syncMapControls(effectiveNext);
+    if (!mapAlreadyInitialized || changes.controls) syncMapControls(effectiveNext);
     if (mapAlreadyInitialized && selectionCleared) {
       lastNavigation = "";
       if (effectiveNext.autoNavigate !== false && !selectingPoint && !countryFitRequestedByClick) {
@@ -821,8 +855,12 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
       fitCountry(COUNTRY_BOUNDS_PADDING_ANIMATION_DURATION, { force: true });
     }
     if (selectionChanged) countryFitRequestedByClick = false;
-    syncOverlays();
-    reportVisiblePointIds();
+    if (!styleReady) return;
+    syncInteraction();
+    if (changes.paint || selectionChanged || clearingHover) paintOverlays();
+    if (changes.paint) updateLabelTextSizes();
+    if (shouldNavigate) navigate(props.selectedRegionId, null);
+    if (dataChanged || visibilityChanged) reportVisiblePointIds();
   }
 
   const observer = new ResizeObserver(entries => {

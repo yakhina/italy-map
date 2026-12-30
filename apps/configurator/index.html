@@ -4,6 +4,28 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script id="map-preloads">
+      // GitHub Pages serves the same HTML for all demo routes.
+      (() => {
+        const route = location.pathname.slice("%BASE_URL%".length).replace(/\/+$/, "");
+        if (route === "docs") return;
+
+        function preload(path) {
+          const link = document.createElement("link");
+          link.rel = "preload";
+          link.as = "fetch";
+          link.crossOrigin = "anonymous";
+          link.href = "https://protomaps.github.io/basemaps-assets/" + path;
+          document.head.appendChild(link);
+        }
+
+        preload("fonts/Noto%20Sans%20Regular/0-255.pbf");
+        if (document.currentScript.hasAttribute("data-basemap") && (!route || route === "index.html")) {
+          const density = window.devicePixelRatio > 1 ? "@2x" : "";
+          preload("sprites/v4/dark" + density + ".json");
+        }
+      })();
+    </script>
     <title>italy-map</title>
   </head>
   <body>

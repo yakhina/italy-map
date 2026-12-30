@@ -1,10 +1,24 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import { fileURLToPath } from "node:url";
+
+function basemapPreload(): Plugin {
+  let enabled = false;
+  return {
+    name: "basemap-preload",
+    configResolved(config) {
+      enabled = Boolean(config.env.VITE_PROTOMAPS_KEY?.trim());
+    },
+    transformIndexHtml(html) {
+      return enabled ? html.replace('id="map-preloads"', 'id="map-preloads" data-basemap') : html;
+    },
+  };
+}
 
 export default defineConfig({
   plugins: [
     react(),
+    basemapPreload(),
     {
       name: "inline-configurator-styles",
       apply: "build",

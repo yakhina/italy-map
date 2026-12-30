@@ -87,8 +87,8 @@ vi.mock("maplibre-gl", () => {
       }
       queueMicrotask(() => this.fire("style.load"));
     }
-    setPaintProperty() {}
-    setLayoutProperty() {}
+    setPaintProperty(id, key, value) { (this.getLayer(id).paint ??= {})[key] = value; }
+    setLayoutProperty(id, key, value) { (this.getLayer(id).layout ??= {})[key] = value; }
 
     addControl(control) { this.controls.push(control); }
     removeControl(control) { this.controls = this.controls.filter(item => item !== control); }
@@ -132,10 +132,10 @@ vi.mock("maplibre-gl", () => {
 
 vi.mock("../assets/italy-country.geojson?url", () => ({ default: "/country.geojson" }));
 vi.mock("../assets/limits_IT_regions.geojson?url", () => ({ default: "/regions.geojson" }));
-vi.mock("../layers.ts", async importOriginal => ({
-  ...await importOriginal(),
-  paintLayers: vi.fn(),
-}));
+vi.mock("../layers.ts", async importOriginal => {
+  const layers = await importOriginal();
+  return { ...layers, paintLayers: vi.fn(layers.paintLayers) };
+});
 vi.mock("../regionalProvinces.ts", () => ({
   loadRegionalProvinces: (...args) => mocks.loadRegionalProvinces(...args),
 }));
@@ -253,6 +253,18 @@ async function mount(props = {}) {
   assert.ok(mocks.map, "MapLibre map should be initialized after country bounds load");
   await settle();
   return mocks.map;
+}
+
+// Resolve Protomaps after map construction, before the first simulated render.
+async function mountWithLateStyle(props) {
+  const original = fetch.getMockImplementation();
+  let resolveStyle;
+  const pending = new Promise(resolve => { resolveStyle = resolve; });
+  fetch.mockImplementation((url, options) => String(url).startsWith("https:") ? pending : original(url, options));
+  const map = await mount(props);
+  resolveStyle(Response.json({ version: 8, sources: {}, layers: [] }));
+  await settle();
+  return map;
 }
 
 function hit(id, extra = {}) {
@@ -676,6 +688,45 @@ describe("map events and geography callbacks", () => {
     assert.equal(onVisiblePointsChange.mock.calls.length, 3);
   });
 
+  test("uses an already parsed basemap on the first style load without a second setStyle", async () => {
+    const { mountMap } = await import("../mapLifecycle.ts");
+    const { paintLayers } = await import("../layers.ts");
+    paintLayers.mockClear();
+    let finishCountry;
+    const pending = new Promise(resolve => { finishCountry = resolve; });
+    const original = fetch.getMockImplementation();
+    fetch.mockImplementation((url, options) => {
+      if (String(url).includes("country")) return pending;
+      if (!String(url).startsWith("https:")) return original(url, options);
+      return Promise.resolve(Response.json({
+        version: 8,
+        sources: { tiles: { type: "vector", attribution: "Map data" } },
+        layers: [{ id: "places", type: "symbol", layout: { "text-font": ["Noto Sans Medium"] } }],
+      }));
+    });
+    controller = mountMap({ clientWidth: 800, clientHeight: 600 }, mocks.setError);
+    controller.update({ styles: { basemap: "dark", protomapsApiKey: "test-key" } });
+    await settle();
+    assert.equal(mocks.map, null);
+    finishCountry(Response.json(countryData));
+    await settle();
+    const map = mocks.map;
+    assert.equal(map.options.style.sources.tiles.attribution, "Map data");
+    assert.deepEqual(map.options.style.layers[0].layout["text-font"], ["Noto Sans Regular"]);
+    assert.equal(map.options.maplibreLogo, false);
+    assert.ok(map.getLayer("regions-fill"));
+    assert.equal(map.getLayer("italy-map-basemap-cover").paint["background-opacity-transition"].duration, 200);
+    map.isSourceLoaded = () => true;
+    map.fire("render");
+    map.fire("idle");
+    map.fire("idle");
+    await settle();
+    assert.equal(map.getLayer("italy-map-basemap-cover"), undefined);
+    assert.equal(map.setStyleCalls.length, 0);
+    assert.equal(paintLayers.mock.calls.length, 1);
+    assert.equal(fetch.mock.calls.length, 3);
+  });
+
   test("starts all three requests before country resolves and renders without waiting for Protomaps", async () => {
     const { mountMap } = await import("../mapLifecycle.ts");
     let finish;
@@ -732,7 +783,7 @@ describe("map events and geography callbacks", () => {
   test("keeps unchanged points across style diffs and initializes replacement sources", async () => {
     const styles = { basemap: "dark", protomapsApiKey: "test-key" };
     const points = [{ id: "station", coordinates: [12, 42] }];
-    const map = await mount({ styles, points });
+    const map = await mountWithLateStyle({ styles, points });
     const source = map.getSource("points");
     map.isSourceLoaded = () => true;
     map.fire("render");
@@ -756,7 +807,7 @@ describe("map events and geography callbacks", () => {
   test("paints once per style load, including the deferred basemap and theme switches", async () => {
     const { paintLayers } = await import("../layers.ts");
     paintLayers.mockClear();
-    const map = await mount({ styles: { basemap: "dark", protomapsApiKey: "test-key" } });
+    const map = await mountWithLateStyle({ styles: { basemap: "dark", protomapsApiKey: "test-key" } });
     assert.equal(paintLayers.mock.calls.length, 1);
     map.isSourceLoaded = () => true;
     map.fire("render");
@@ -768,7 +819,7 @@ describe("map events and geography callbacks", () => {
   });
 
   test("applies the prefetched Protomaps style after a country frame and keeps current overlays above it", async () => {
-    const map = await mount({ styles: { basemap: "dark", protomapsApiKey: "test-key" } });
+    const map = await mountWithLateStyle({ styles: { basemap: "dark", protomapsApiKey: "test-key" } });
     assert.equal(typeof map.options.style, "object");
     map.isSourceLoaded = () => false;
     map.fire("render");
@@ -920,4 +971,262 @@ describe("map lifecycle and imperative API", () => {
 
     assert.equal(onTerritoriesLoad.mock.calls.some(([level]) => level === "provinces"), false);
   });
+});
+
+describe("controller update behavior", () => {
+  test("uses the latest props before country bounds and when regions arrive late", async () => {
+    const country = Promise.withResolvers();
+    const regions = Promise.withResolvers();
+    fetch.mockImplementation(url => String(url).includes("country") ? country.promise : regions.promise);
+    const { mountMap } = await import("../mapLifecycle.ts");
+    controller = mountMap({ clientWidth: 800, clientHeight: 600 }, mocks.setError);
+    const old = vi.fn();
+    const latest = vi.fn();
+    controller.update({ onTerritoriesLoad: old });
+    controller.update({ countryBoundsPadding: 17, onTerritoriesLoad: latest });
+    country.resolve(Response.json(countryData));
+    await settle();
+    assert.equal(mocks.map.options.fitBoundsOptions.padding, 17);
+    controller.update({ onTerritoriesLoad: latest, styles: { regions: { fill: "#112233" } } });
+    regions.resolve(Response.json(regionsData));
+    await settle();
+    assert.equal(mocks.map.getLayer("regions-fill").paint["fill-color"].at(-1), "#112233");
+    assert.deepEqual(latest.mock.calls.map(([level]) => level), ["country", "regions"]);
+    assert.equal(old.mock.calls.length, 0);
+  });
+
+  test("preserves internal selection and replaces callbacks while provinces load", async () => {
+    const pending = Promise.withResolvers();
+    mocks.loadRegionalProvinces.mockReturnValue(pending.promise);
+    const old = vi.fn();
+    const latest = vi.fn();
+    const selected = vi.fn();
+    const map = await mount({ onTerritoriesLoad: old });
+    click("regions-fill", hit("19"));
+    controller.update({ regionSelection: true, onTerritoriesLoad: latest, onRegionSelect: selected });
+    pending.resolve(provincesData);
+    await settle();
+    assert.equal(latest.mock.calls[0][0], "provinces");
+    assert.equal(map.getLayer("regions-labels").layout.visibility, "none");
+    click();
+    assert.deepEqual(selected.mock.calls, [[null]]);
+  });
+
+  test("ignores stale provinces after switching regions and stale comuni after clearing", async () => {
+    const provinces = Promise.withResolvers();
+    const comuni = Promise.withResolvers();
+    mocks.loadRegionalProvinces.mockReturnValueOnce(provinces.promise).mockResolvedValueOnce({ type: "FeatureCollection", features: [] });
+    mocks.loadCommunesForProvince.mockReturnValueOnce(comuni.promise);
+    const map = await mount();
+    click("regions-fill", hit("19"));
+    click("regions-fill", hit("12"));
+    await settle();
+    provinces.resolve(provincesData);
+    await settle();
+    assert.equal(map.getSource("provinces").data.features.length, 0);
+    click("regions-fill", hit("19"));
+    await settle();
+    click("provinces-fill", hit("081"));
+    assert.equal(mocks.loadCommunesForProvince.mock.calls.length, 1);
+    controller.selectTerritory(null);
+    comuni.resolve(communesData);
+    await settle();
+    assert.equal(map.getSource("comuni").data.features.length, 0);
+  });
+
+  test("applies nested styles, keeps hover through repaint and clears it on leave", async () => {
+    const map = await mount();
+    mocks.hits = { "regions-fill": [hit("19")] };
+    map.fire("mousemove", { point: { x: 1, y: 1 } });
+    controller.update({ regionSelection: true, styles: {
+      regions: { territoryLabels: { font: "Example", textColor: "#abc" }, borderDashArray: [3, 5], borderStyle: "dashed" },
+      country: { borderWidth: 4 }, points: { radius: 11 },
+    } });
+    const label = map.getLayer("regions-labels");
+    assert.deepEqual(label.layout["text-font"], ["Example"]);
+    assert.equal(label.paint["text-color"][1][2], "19");
+    assert.equal(label.paint["text-color"].at(-1), "#abc");
+    assert.equal(map.getLayer("country-border").paint["line-width"], 4);
+    assert.deepEqual(map.getLayer("regions-border").paint["line-dasharray"], [3, 5]);
+    assert.equal(map.getLayer("points-visible").paint["circle-radius"], 11);
+    map.canvas.addEventListener.mock.calls.find(([name]) => name === "mouseleave")[1]();
+    assert.equal(label.paint["text-color"][1][2], "");
+  });
+
+  test("toggles interaction, attribution and padding independently", async () => {
+    const map = await mount();
+    controller.update({ interactive: false });
+    assert.ok(map.dragPan.disable.mock.calls.length);
+    map.dragPan.enable.mockClear();
+    controller.update({ interactive: true, styles: { attributionCompact: true }, countryBoundsPadding: 31 });
+    assert.ok(map.dragPan.enable.mock.calls.length);
+    assert.equal(map.controls[0].options.compact, true);
+    assert.equal(map.fitBoundsCalls.at(-1).options.padding, 31);
+    assert.equal(map.options.maplibreLogo, false);
+  });
+
+  test("updates point data and visibility on movement, resize, removal and resubscription", async () => {
+    const visible = vi.fn();
+    const map = await mount({ onVisiblePointsChange: visible });
+    const points = [{ id: "p", coordinates: [12, 41] }];
+    controller.update({ points, onVisiblePointsChange: visible });
+    controller.update({ points: [{ ...points[0], coordinates: [13, 42] }], onVisiblePointsChange: visible });
+    assert.deepEqual(map.getSource("points").data.features[0].geometry.coordinates, [13, 42]);
+    mocks.projected = { x: 900, y: 20 };
+    map.fire("moveend");
+    map.container.clientWidth = 1000;
+    map.fire("resize");
+    controller.update({ points });
+    controller.update({ points, onVisiblePointsChange: visible });
+    controller.update({ points: [], onVisiblePointsChange: visible });
+    assert.deepEqual(visible.mock.calls.map(([ids]) => ids), [[], ["p"], [], ["p"], ["p"], []]);
+  });
+
+  test("restores selected geometry and latest paint during a basemap change", async () => {
+    const pending = Promise.withResolvers();
+    mocks.loadRegionalProvinces.mockReturnValueOnce(pending.promise);
+    const map = await mount();
+    click("regions-fill", hit("19"));
+    const styles = { basemap: "dark", protomapsApiKey: "test" };
+    controller.update({ regionSelection: true, styles });
+    controller.update({ regionSelection: true, styles: { ...styles, country: { fill: "#123456" } } });
+    pending.resolve(provincesData);
+    await settle();
+    assert.equal(map.getSource("provinces").data.features.length, 1);
+    assert.equal(map.getLayer("country-fill").paint["fill-color"], "#123456");
+    assert.equal(map.getLayer("regions-labels").layout.visibility, "none");
+    assert.ok(map.controls[0].options.customAttribution.some(value => value.includes("OpenStreetMap")));
+  });
+});
+
+describe("isolated prop updates", () => {
+  const initial = {
+    regionSelection: true,
+    styles: { basemap: "dark", protomapsApiKey: "test", regions: { borderDashArray: [3, 5] } },
+    points: [{ id: "p", coordinates: [12, 41] }],
+    onVisiblePointsChange: vi.fn(),
+  };
+
+  for (const [name, patch, allowed] of [
+    ["equivalent objects", {}, []],
+    ["callback replacement", { onRegionSelect: vi.fn(), onVisiblePointsChange: vi.fn() }, []],
+    ["interaction", { interactive: false }, ["disable"]],
+    ["attribution", { styles: { ...initial.styles, attributionCompact: true } }, ["addControl", "removeControl", "getStyle"]],
+    ["padding", { countryBoundsPadding: 20 }, ["fitBounds", "resize"]],
+    ["point coordinates", { points: [{ id: "p", coordinates: [13, 42] }] }, ["setData", "project"]],
+    ["region color", { styles: { ...initial.styles, regions: { ...initial.styles.regions, fill: "#123456" } } }, ["setPaintProperty", "setLayoutProperty"]],
+  ]) {
+    test(name, async () => {
+      const map = await mount(initial);
+      // Finish the initial reveal so padding does not trigger a zoom fade.
+      map.fire("idle");
+      map.fire("idle");
+      mocks.zoom = 5;
+      const spies = {};
+      for (const method of ["getStyle", "setStyle", "addControl", "removeControl", "setPaintProperty",
+        "setLayoutProperty", "fitBounds", "resize", "flyTo", "project"]) {
+        spies[method] = vi.spyOn(map, method);
+      }
+      spies.setData = map.getSource("points").setData;
+      spies.disable = map.dragPan.disable;
+      spies.enable = map.dragPan.enable;
+      vi.clearAllMocks();
+      controller.update({
+        ...initial,
+        styles: structuredClone(initial.styles),
+        points: structuredClone(initial.points),
+        ...patch,
+      });
+      for (const [method, spy] of Object.entries(spies)) {
+        assert.equal(spy.mock.calls.length > 0, allowed.includes(method), method);
+      }
+      for (const [id, source] of map.sources) {
+        if (id !== "points") assert.equal(source.setData.mock.calls.length, 0, id);
+      }
+      assert.equal(mocks.loadRegionalProvinces.mock.calls.length, 0);
+      assert.equal(mocks.loadCommunesForProvince.mock.calls.length, 0);
+      if (patch.onRegionSelect) {
+        click("regions-fill", hit("19"));
+        assert.deepEqual(patch.onRegionSelect.mock.calls, [["19"]]);
+      }
+    });
+  }
+
+  test("detects edits to reused point coordinates, metadata and dash arrays", async () => {
+    const points = structuredClone(initial.points);
+    const styles = { regions: { borderStyle: "dashed", borderDashArray: [3, 5] } };
+    const map = await mount({ styles, points });
+    const source = map.getSource("points");
+    points[0].coordinates[0] = 15;
+    controller.update({ styles, points });
+    assert.equal(source.data.features[0].geometry.coordinates[0], 15);
+    points[0].label = "Updated";
+    styles.regions.borderDashArray[0] = 7;
+    const paint = vi.spyOn(map, "setPaintProperty");
+    controller.update({ styles, points });
+    assert.equal(source.data.features[0].properties.label, "Updated");
+    assert.ok(paint.mock.calls.some(([id, key, value]) =>
+      id === "regions-border" && key === "line-dasharray" && value[0] === 7));
+  });
+
+  test("recomputes the camera for changed zoom without repainting a controlled selection", async () => {
+    const props = { regionSelection: undefined, selectedRegionId: "19", regionSelectionZoom: 7 };
+    const map = await mount(props);
+    const paint = vi.spyOn(map, "setPaintProperty");
+    controller.update({ ...props, regionSelectionZoom: 8 });
+    assert.equal(map.flyToCalls.at(-1).zoom, 8);
+    assert.equal(paint.mock.calls.length, 0);
+  });
+
+  test("clears a hover when selection is disabled without changing the selected IDs", async () => {
+    const map = await mount();
+    mocks.hits = { "regions-fill": [hit("19")] };
+    map.fire("mousemove", { point: { x: 1, y: 1 } });
+    controller.update({ regionSelection: false });
+    assert.equal(map.getLayer("regions-labels").paint["text-color"][1][2], "");
+  });
+});
+
+test("cycles through all built-in themes with an active region and a mobile-sized viewport", async () => {
+  const { themeStyles } = await import("../themes/theme.ts");
+  const map = await mount();
+  click("regions-fill", hit("19"));
+  await settle();
+  map.container.clientWidth = 390;
+  map.container.clientHeight = 844;
+  map.fire("resize");
+  for (const styles of Object.values(themeStyles)) {
+    controller.update({ regionSelection: true, styles: { ...styles, protomapsApiKey: "test" } });
+    await settle();
+    assert.equal(map.getLayer("country-fill").paint["fill-color"], styles.country.fill);
+    assert.equal(map.getLayer("regions-fill").paint["fill-color"].at(-1), styles.regions.fill);
+    assert.equal(map.getLayer("regions-labels").layout.visibility, "none");
+    assert.equal(map.getSource("provinces").data.features.length, 1);
+    map.fire("idle");
+    map.fire("idle");
+  }
+  assert.equal(mocks.mapInstances, 1);
+  assert.equal(mocks.loadRegionalProvinces.mock.calls.length, 1);
+});
+
+test("detects each nested visual setting independently", async () => {
+  const { styleChanges } = await import("../mapChanges.ts");
+  const { resolveStyles } = await import("../styles.ts");
+  const defaults = resolveStyles();
+  const next = structuredClone(defaults);
+  assert.equal(styleChanges(defaults, next).paint, false);
+  function check(object, path) {
+    for (const [key, value] of Object.entries(object)) {
+      if (value && typeof value === "object") {
+        check(value, path + "." + key);
+        continue;
+      }
+      object[key] = typeof value === "number" ? value + 1 : typeof value === "boolean" ? !value : "changed";
+      assert.equal(styleChanges(defaults, next).paint, true, path + "." + key);
+      object[key] = value;
+    }
+  }
+  for (const key of ["country", "regions", "provinces", "comuni", "background", "rendering", "points"]) {
+    check(next[key], key);
+  }
 });

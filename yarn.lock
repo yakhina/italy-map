@@ -82,7 +82,7 @@
   integrity sha512-NePcRMO/ltt1Pnytohl6pl0bd/QyRX8HbpptuDz9LK7FTsFD4lKxDMBt7di9k6IFLO0J05jO2nm7wGqIh6dRHA==
 
 "@react-italy-map/configurator@file:/Users/elena.yakhina/Documents/Work - Macbook Neo/yakhina/react-italy-map/apps/configurator":
-  version "0.0.8"
+  version "0.0.9"
   resolved "file:apps/configurator"
   dependencies:
     italy-map "file:../../packages/italy-map"

@@ -1,13 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { defaultTerritoryStyles, ItalyMap, type ItalyMapHandle, type Territory } from "italy-map";
 import { applyTheme, themeStyles } from "italy-map/theme";
 import type { ItalyMapThemeId } from "italy-map/themes";
-import { AnimatedStationCards } from "./AnimatedStationCards";
-import { DocsPage } from "./DocsPage";
-import { stations } from "./data/stations";
 import "italy-map/style.css";
 import "italy-map/themes.css";
 import "./App.css";
+
+const DocsPage = lazy(() => import("./DocsPage").then(({ DocsPage }) => ({ default: DocsPage })));
+type StationExample = typeof import("./StationExample");
 
 const defaultThemeId = defaultTerritoryStyles.stylesKey as ItalyMapThemeId;
 const themeOptions = Object.values(themeStyles);
@@ -112,12 +112,18 @@ export default function App() {
   const [panelTitle, setPanelTitle] = useState<string | null>(null);
   const [isTerritoryPanelOpen, setIsTerritoryPanelOpen] = useState(false);
   const selectedComuneId = selectedTerritories.find(territory => territory.level === "comuni")?.id;
-  const visiblePointIdSet = new Set(visiblePointIds);
-  const visibleStations = page === "stations"
-    ? stations.filter(station => selectedPointId
-      ? station.id === selectedPointId
-      : visiblePointIdSet.has(station.id))
-    : [];
+  const [stationExample, setStationExample] = useState<StationExample | null>(null);
+  const [stationLoadFailed, setStationLoadFailed] = useState(false);
+  useEffect(() => {
+    if (page !== "stations" || stationExample) return;
+    let active = true;
+    import("./StationExample").then(
+      module => { if (active) setStationExample(module); },
+      () => { if (active) setStationLoadFailed(true); },
+    );
+    return () => { active = false; };
+  }, [page, stationExample]);
+
   const activeTheme = themeStyles[selectedThemeId];
   const activeMapStyles = { ...activeTheme, protomapsApiKey, language };
   const copy = interfaceCopy[language];
@@ -289,7 +295,9 @@ export default function App() {
         aria-busy={pageTransitionPhase !== "idle"}
       >
       {page === "docs" ? (
-        <DocsPage />
+        <Suspense fallback={<div role="status">Loading documentation…</div>}>
+          <DocsPage />
+        </Suspense>
       ) : (
       <main className={`map-stage${isTerritoryPanelVisible ? " map-stage--has-selection" : ""}`} aria-label={copy.mapLabel}>
         <aside
@@ -369,7 +377,7 @@ export default function App() {
                 }
               }
             }}
-            points={page === "stations" ? stations : []}
+            points={page === "stations" ? stationExample?.stations ?? [] : []}
             selectedPointId={selectedPointId}
             onPointSelect={id => setSelectedPointId(current => current === id ? null : id)}
             onVisiblePointsChange={setVisiblePointIds}
@@ -378,14 +386,14 @@ export default function App() {
             autoNavigate
           />
         </div>
-        <aside
-          className={`station-panel${visibleStations.length ? " station-panel--open" : ""}`}
-          aria-label={copy.visibleStationsLabel}
-          aria-hidden={!visibleStations.length}
-          inert={!visibleStations.length}
-        >
-          <AnimatedStationCards stations={visibleStations} selectedStationId={selectedPointId} />
-        </aside>
+        {page === "stations" && stationExample && (
+          <stationExample.StationPanel
+            visiblePointIds={visiblePointIds}
+            selectedPointId={selectedPointId}
+            label={copy.visibleStationsLabel}
+          />
+        )}
+        {page === "stations" && !stationExample && stationLoadFailed && <div role="alert">Unable to load stations.</div>}
       </main>
       )}
       </div>
