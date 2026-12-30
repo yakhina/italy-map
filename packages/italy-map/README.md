@@ -89,9 +89,9 @@ By default, selecting a territory or point navigates the camera. Set `autoNaviga
 | `provinceSelectionZoom` | `8` | Province camera zoom or bounds mode |
 | `communeViewZoom` | `10` | Comune camera zoom or bounds mode |
 | `pointSelectionMinZoom` | `10` without basemap; `12` with basemap | Minimum zoom when a point is selected |
-| `countryBoundsPadding` | Library default | Padding used when fitting the country or selected territory bounds |
+| `boundsPadding` | Library default | Padding used when fitting the map overview or selected territory bounds |
 
-`regionSelectionZoom`, `provinceSelectionZoom`, and `communeViewZoom` accept a number, `"default"`, or `"fitBounds"`. A number uses a fixed zoom. Omitting the prop or passing `"default"` uses the library constant. `"fitBounds"` fits the selected geometry to the viewport using `countryBoundsPadding`. When multiple comuni are selected, their combined bounds are fitted.
+`regionSelectionZoom`, `provinceSelectionZoom`, and `communeViewZoom` accept a number, `"default"`, or `"fitBounds"`. A number uses a fixed zoom. Omitting the prop or passing `"default"` uses the library constant. `"fitBounds"` fits the selected geometry to the viewport using `boundsPadding`. When multiple comuni are selected, their combined bounds are fitted.
 
 ```tsx
 <ItalyMap
@@ -99,7 +99,7 @@ By default, selecting a territory or point navigates the camera. Set `autoNaviga
   regionSelectionZoom="fitBounds"
   provinceSelectionZoom={8}
   communeViewZoom="default"
-  countryBoundsPadding={{ top: 60, right: 12, bottom: 12, left: 12 }}
+  boundsPadding={{ top: 60, right: 12, bottom: 12, left: 12 }}
 />
 ```
 
@@ -166,6 +166,28 @@ import "italy-map/themes.css";
 applyTheme("notturno", document.documentElement);
 ```
 
+### Interface colors
+
+Each built-in theme provides a `uiColors` palette for the surrounding application. MapLibre ignores these tokens. Use `applyTheme` for built-in themes or `themeToCssVariables(customStyles)` from `italy-map/theme` to generate custom CSS properties.
+
+| UI role | Keys |
+| --- | --- |
+| Page, cards, and borders | `background`, `surface`, `panel`, `border` |
+| Text and links | `text`, `panelText`, `hoverText` |
+| Branding and active controls | `accent`, `selection` |
+
+```css
+.site-header {
+  background: var(--italy-map-ui-colors-background);
+  color: var(--italy-map-ui-colors-text);
+}
+.site-header a:hover {
+  color: var(--italy-map-ui-colors-hover-text);
+}
+```
+
+For the map itself, `regions.fillOpacity` multiplies the alpha of both `regions.fill` and `regions.selectedFill`. Hover and selection share the same color.
+
 ## Optional basemap
 
 Set a Protomaps flavor and pass a browser-visible API key restricted to your allowed origins:
@@ -185,10 +207,10 @@ Available flavors are `none`, `light`, `dark`, `white`, `grayscale`, and `black`
 
 ## Geography data
 
-The initial map loads one GeoJSON file containing Italy's 20 regions. The country fill shares their geometry. The initial bounds and country metadata for `onTerritoriesLoad` are bundled with the library. Detailed geography is loaded on demand and cached; applications do not need to provide GeoJSON for the standard hierarchy.
+The initial map loads one GeoJSON file containing Italy's 20 regions. One regional fill layer handles normal, hover, and selected states. Initial bounds are precomputed. `onTerritoriesLoad` reports `regions`, `provinces`, and `comuni`. Detailed geography is loaded on demand and cached; applications do not need to provide GeoJSON for the standard hierarchy.
 
 The library code is licensed under MIT. The bundled administrative boundary data is a separate work derived from ISTAT data and distributed under CC BY 4.0. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for attribution and source details.
 
 ## Public exports
 
-The package exports `ItalyMap`, built-in styles and themes, `defaultTerritoryStyles`, and the public types `ItalyMapProps`, `ItalyMapHandle`, `ItalyMapStyles`, `Territory`, `TerritoryLevel`, `MapPoint`, and related theme types. Theme CSS and the `applyTheme` helper are available through the `italy-map/themes.css` and `italy-map/theme` subpaths.
+The package exports `ItalyMap`, built-in styles and themes, `defaultTerritoryStyles`, and the public types `ItalyMapProps`, `ItalyMapHandle`, `ItalyMapStyles`, `ItalyMapUIColors`, `Territory`, `TerritoryLevel`, `MapPoint`, and related theme types. Theme CSS and the `applyTheme` helper are available through the `italy-map/themes.css` and `italy-map/theme` subpaths.

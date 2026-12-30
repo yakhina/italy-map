@@ -32,7 +32,7 @@
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
-  scrollbar-color: var(--italy-map-country-fill, #a9dcf4) transparent;
+  scrollbar-color: var(--italy-map-ui-colors-surface, #a9dcf4) transparent;
   opacity: 1;
   transition: opacity 140ms ease;
 }
@@ -65,7 +65,7 @@
   height: 100%;
   min-width: 0;
   overflow: hidden;
-  border: 0.5px solid color-mix(in srgb, var(--italy-map-country-fill, #a9dcf4) 80%, transparent);
+  border: 0.5px solid color-mix(in srgb, var(--italy-map-ui-colors-surface, #a9dcf4) 80%, transparent);
   border-radius: 10px;
   background: #182126;
 }
@@ -89,7 +89,7 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: color-mix(in srgb, var(--italy-map-country-fill, #a9dcf4) 45%, #182126);
+  background: color-mix(in srgb, var(--italy-map-ui-colors-surface, #a9dcf4) 45%, #182126);
 }
 
 .station-card__image {
@@ -182,8 +182,8 @@
   content: "";
   background: linear-gradient(
     to top,
-    color-mix(in srgb, var(--italy-map-country-fill, #a9dcf4) 70%, transparent) 20%,
-    color-mix(in srgb, var(--italy-map-country-fill, #a9dcf4) 0%, transparent) 100%,
+    color-mix(in srgb, var(--italy-map-ui-colors-surface, #a9dcf4) 70%, transparent) 20%,
+    color-mix(in srgb, var(--italy-map-ui-colors-surface, #a9dcf4) 0%, transparent) 100%,
     transparent 100%
   );
   -webkit-backdrop-filter: blur(24px) saturate(1.8);
@@ -198,7 +198,7 @@
   display: -webkit-box;
   overflow: hidden;
   color: rgb(
-    from var(--italy-map-country-territory-labels-text-color, #ffffff)
+    from var(--italy-map-ui-colors-text, #ffffff)
     r g b / 80%
   );
   font-size: clamp(9px, 1.1vw, 13px);
@@ -215,7 +215,7 @@
   flex-direction: column;
   gap: 4px;
   color: rgb(
-    from var(--italy-map-country-territory-labels-text-color, #ffffff)
+    from var(--italy-map-ui-colors-text, #ffffff)
     r g b / 80%
   );
   text-decoration: none;

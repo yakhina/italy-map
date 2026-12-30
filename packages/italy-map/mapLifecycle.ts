@@ -1,7 +1,7 @@
 import { AttributionControl, LngLat, LogoControl, Map, setWorkerUrl, type StyleSpecification, type MapMouseEvent, type ErrorEvent, type ExpressionSpecification, type PaddingOptions } from "maplibre-gl";
 import { latinBasemapLabels } from "./basemapLabels";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import { regionBounds as countryBounds } from "./assets/generated/regionBounds";
+import { regionBounds } from "./assets/generated/regionBounds";
 import regionsUrl from "./assets/limits_IT_regions.geojson?url";
 import type { Feature, FeatureCollection } from "geojson";
 import { geometryBounds, loadGeography, normalizeTerritories } from "./geography";
@@ -15,8 +15,8 @@ import {
   COMPACT_ATTRIBUTION_CONTROL,
   COMMUNE_VIEW_ZOOM,
   COMMUNE_VIEW_ZOOM_BASEMAP,
-  COUNTRY_BOUNDS_FIT_DURATION,
-  COUNTRY_BOUNDS_PADDING_ANIMATION_DURATION,
+  OVERVIEW_BOUNDS_FIT_DURATION,
+  OVERVIEW_BOUNDS_PADDING_ANIMATION_DURATION,
   MAP_NAVIGATION_DURATION,
   NO_ANIMATION_DURATION,
   OPAQUE_FILL_OPACITY,
@@ -25,8 +25,8 @@ import {
   PROVINCE_SELECTION_ZOOM,
   REGION_LABEL_ZOOM_PRECISION,
   REGION_SELECTION_ZOOM,
-  COUNTRY_BOUNDS_PADDING,
-  COUNTRY_RESIZE_DEBOUNCE_DURATION,
+  OVERVIEW_BOUNDS_PADDING,
+  OVERVIEW_RESIZE_DEBOUNCE_DURATION,
   SHOW_MAPLIBRE_LOGO,
   TRANSPARENT_OPACITY,
 } from "./constants";
@@ -70,17 +70,13 @@ function territoryFromFeature(level: TerritoryLevel, feature: Feature): Territor
     ? properties.reg_name ?? properties.shapeName ?? properties.name
     : level === "provinces"
       ? properties.prov_name ?? properties.shapeName ?? properties.name
-      : level === "comuni"
-        ? properties.name ?? properties.shapeName
-        : properties.shapeName ?? properties.name;
+      : properties.name ?? properties.shapeName;
   const label = String(labelProperty ?? id);
   const code = level === "regions"
     ? properties.reg_istat_code
     : level === "provinces"
       ? properties.prov_istat_code
-      : level === "comuni"
-        ? properties.com_istat_code
-        : undefined;
+      : properties.com_istat_code;
 
   return { level, id, label, ...(code === undefined || code === null ? {} : { code: String(code) }) };
 }
@@ -115,7 +111,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
   let hoverComune: string | null = null;
   let lastNavigation = "";
   let selectingPoint = false;
-  let countryFitRequestedByClick = false;
+  let overviewFitRequestedByClick = false;
   let lastVisiblePointIdsSignature: string | null = null;
   let regionLabelsFadePending = false;
   let resizeFitTimer: number | undefined;
@@ -208,8 +204,8 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     map.setPaintProperty("regions-labels", "text-opacity", TRANSPARENT_OPACITY);
   }
 
-  function countryBoundsPadding(current = props) {
-    return current?.countryBoundsPadding ?? COUNTRY_BOUNDS_PADDING;
+  function boundsPadding(current = props) {
+    return current?.boundsPadding ?? OVERVIEW_BOUNDS_PADDING;
   }
 
   function hasSelection(current: ItalyMapProps | undefined) {
@@ -218,14 +214,14 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
       || current?.selectedPointId);
   }
 
-  /** Fits the country in the viewport and updates labels after the camera animation ends. */
-  function fitCountry(duration = COUNTRY_BOUNDS_FIT_DURATION, { force = false, resize = true } = {}) {
+  /** Fits the overview in the viewport and updates labels after the camera animation ends. */
+  function fitOverview(duration = OVERVIEW_BOUNDS_FIT_DURATION, { force = false, resize = true } = {}) {
     if (!map || !props) return;
     if (hasSelection(props)) return;
 
     if (resize) map.resize();
-    const padding = countryBoundsPadding();
-    const camera = map.cameraForBounds(countryBounds, { padding, absolutePadding: true });
+    const padding = boundsPadding();
+    const camera = map.cameraForBounds(regionBounds, { padding, absolutePadding: true });
     if (!camera || typeof camera.zoom !== "number" || !camera.center) return;
     const targetZoom = Math.round(camera.zoom * REGION_LABEL_ZOOM_PRECISION) / REGION_LABEL_ZOOM_PRECISION;
     const currentZoom = Math.round(map.getZoom() * REGION_LABEL_ZOOM_PRECISION) / REGION_LABEL_ZOOM_PRECISION;
@@ -241,7 +237,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
       regionLabelsFadePending = true;
       map.setPaintProperty("regions-labels", "text-opacity", TRANSPARENT_OPACITY);
     }
-    map.fitBounds(countryBounds, {
+    map.fitBounds(regionBounds, {
       padding,
       absolutePadding: true,
       duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? NO_ANIMATION_DURATION : duration,
@@ -303,7 +299,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
       return;
     }
 
-    throw new RangeError("Country selection is not supported.");
+    throw new RangeError("Unsupported territory level.");
   }
 
   /** Reports current failures without clearing them on unrelated prop updates. */
@@ -381,7 +377,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     const targetKey = pointTarget ? pointTarget.key : selection ? `territories:${selection.key}` : target?.key;
     const key = !targetKey || pointTarget
       ? targetKey
-      : `${targetKey}:zoom:${selectionZoom}${selectionZoom === "fitBounds" ? `:${paddingValues(countryBoundsPadding()).join(",")}` : ""}`;
+      : `${targetKey}:zoom:${selectionZoom}${selectionZoom === "fitBounds" ? `:${paddingValues(boundsPadding()).join(",")}` : ""}`;
     if (!key) {
       lastNavigation = "";
       return;
@@ -402,7 +398,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     const bounds = geometry && geometryBounds(geometry);
     if (bounds) {
       if (selectionZoom === "fitBounds") {
-        map.fitBounds(bounds, { padding: countryBoundsPadding(), absolutePadding: true, duration });
+        map.fitBounds(bounds, { padding: boundsPadding(), absolutePadding: true, duration });
         return;
       }
       const center: [number, number] = [
@@ -543,7 +539,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
             "background-opacity": 1,
             "background-opacity-transition": { duration: BASEMAP_FADE_MS, delay: 0 },
           },
-        }, map.getLayer("country-fill") ? "country-fill" : undefined);
+        }, map.getLayer("regions-fill") ? "regions-fill" : undefined);
         map.on("idle", revealBasemap);
       }
     }
@@ -624,13 +620,13 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
       props.onRegionSelect?.(id);
     } else if (props.selectedRegionId || props.selectedTerritories?.length) {
       if (props.regionSelection !== true && props.autoNavigate !== false && !props.selectedPointId
-        && !countryFitRequestedByClick) {
-        countryFitRequestedByClick = true;
+        && !overviewFitRequestedByClick) {
+        overviewFitRequestedByClick = true;
         const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches
           ? NO_ANIMATION_DURATION
           : MAP_NAVIGATION_DURATION;
-        map.fitBounds(countryBounds, {
-          padding: countryBoundsPadding(),
+        map.fitBounds(regionBounds, {
+          padding: boundsPadding(),
           absolutePadding: true,
           duration,
         });
@@ -703,9 +699,9 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
             selectedTerritories: internalSelectedTerritories,
           }
         : next;
-    const previousPadding = countryBoundsPadding(props);
-    const nextPadding = countryBoundsPadding(effectiveNext);
-    const countryPaddingChanged = props !== undefined && !samePadding(previousPadding, nextPadding);
+    const previousPadding = boundsPadding(props);
+    const nextPadding = boundsPadding(effectiveNext);
+    const paddingChanged = props !== undefined && !samePadding(previousPadding, nextPadding);
     const mapAlreadyInitialized = map !== undefined;
     const selectionCleared = hasSelection(props) && !hasSelection(effectiveNext);
     const selectedRegionChanged = props?.selectedRegionId !== effectiveNext.selectedRegionId;
@@ -714,7 +710,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     const requestedStyles = resolveStyles(effectiveNext.styles);
     const changes = styleChanges(previousStyles, requestedStyles);
     const basemapChanged = changes.basemap;
-    const shouldNavigate = selectionChanged || countryPaddingChanged || cameraChanged(props, effectiveNext);
+    const shouldNavigate = selectionChanged || paddingChanged || cameraChanged(props, effectiveNext);
     const visibilityChanged = Boolean(props?.onVisiblePointsChange) !== Boolean(effectiveNext.onVisiblePointsChange);
     if (changes.paint || changes.controls) {
       // Snapshot mutable dash arrays and label expressions without retaining caller objects.
@@ -806,7 +802,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
           style: readyBasemap
             ? latinBasemapLabels(readyBasemap, requestedStyles.language)
             : territoryMapStyle(effectiveNext.styles),
-          bounds: countryBounds,
+          bounds: regionBounds,
           fitBoundsOptions: { padding: nextPadding, absolutePadding: true },
           attributionControl: false,
           maplibreLogo: false,
@@ -852,13 +848,13 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     if (!mapAlreadyInitialized || changes.controls) syncMapControls(effectiveNext);
     if (mapAlreadyInitialized && selectionCleared) {
       lastNavigation = "";
-      if (effectiveNext.autoNavigate !== false && !selectingPoint && !countryFitRequestedByClick) {
-        fitCountry(MAP_NAVIGATION_DURATION, { force: true, resize: false });
+      if (effectiveNext.autoNavigate !== false && !selectingPoint && !overviewFitRequestedByClick) {
+        fitOverview(MAP_NAVIGATION_DURATION, { force: true, resize: false });
       }
-    } else if (mapAlreadyInitialized && countryPaddingChanged && !hasSelection(effectiveNext)) {
-      fitCountry(COUNTRY_BOUNDS_PADDING_ANIMATION_DURATION, { force: true });
+    } else if (mapAlreadyInitialized && paddingChanged && !hasSelection(effectiveNext)) {
+      fitOverview(OVERVIEW_BOUNDS_PADDING_ANIMATION_DURATION, { force: true });
     }
-    if (selectionChanged) countryFitRequestedByClick = false;
+    if (selectionChanged) overviewFitRequestedByClick = false;
     if (!styleReady) return;
     syncInteraction();
     if (changes.paint || selectionChanged || clearingHover) paintOverlays();
@@ -877,18 +873,10 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     if (resizeFitTimer !== undefined) window.clearTimeout(resizeFitTimer);
     resizeFitTimer = window.setTimeout(() => {
       resizeFitTimer = undefined;
-      fitCountry();
-    }, COUNTRY_RESIZE_DEBOUNCE_DURATION);
+      fitOverview();
+    }, OVERVIEW_RESIZE_DEBOUNCE_DURATION);
   });
   observer.observe(container);
-
-  // Preserve the published country callback without shipping a second geometry.
-  queueMicrotask(() => {
-    if (abort.signal.aborted) return;
-    props?.onTerritoriesLoad?.("country", [{
-      level: "country", id: "42024856B85240378613663", label: "Nord-Ovest",
-    }]);
-  });
 
   void loadGeography(regionsUrl, abort.signal).then(
     async data => {

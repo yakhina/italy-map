@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { defaultTerritoryStyles, ItalyMap, type ItalyMapHandle, type Territory } from "italy-map";
 import { applyTheme, themeStyles } from "italy-map/theme";
 import type { ItalyMapThemeId } from "italy-map/themes";
@@ -127,12 +127,6 @@ export default function App() {
   const activeTheme = themeStyles[selectedThemeId];
   const activeMapStyles = { ...activeTheme, protomapsApiKey, language };
   const copy = interfaceCopy[language];
-  const panelStyles = {
-    "--territory-panel-selected-fill": activeTheme.regions?.selectedFill ?? "",
-    "--territory-panel-territory-fill": activeTheme.regions?.fill ?? "",
-    "--territory-panel-background": activeTheme.background?.color ?? "",
-    "--territory-panel-text": activeTheme.regions?.territoryLabels?.textColor ?? "",
-  } as CSSProperties;
   const isTerritoryPanelVisible = page === "regions" && isTerritoryPanelOpen;
 
   function transitionToPage(nextPage: AppPage) {
@@ -305,7 +299,6 @@ export default function App() {
           aria-label={copy.territoryPanelLabel}
           aria-hidden={!isTerritoryPanelVisible}
           inert={!isTerritoryPanelVisible}
-          style={panelStyles}
         >
           <div className="territory-panel__content">
             <div className="territory-panel__heading">{panelTitle}</div>
@@ -382,7 +375,7 @@ export default function App() {
             onPointSelect={id => setSelectedPointId(current => current === id ? null : id)}
             onVisiblePointsChange={setVisiblePointIds}
             interactive={page !== "home"}
-            countryBoundsPadding={{top: 60, left: 4, right: 4, bottom: (page === "stations" ? 180 : 4)}}
+            boundsPadding={{top: 60, left: 4, right: 4, bottom: (page === "stations" ? 180 : 4)}}
             autoNavigate
           />
         </div>

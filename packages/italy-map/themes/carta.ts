@@ -5,18 +5,16 @@ export const cartaStyles = {
   stylesName: "Carta",
   basemap: "none",
   background: { color: "#83b7c1", opacity: 1 },
-  country: {
-    fill: "#fff4dc",
-    fillOpacity: 1,
-    selectedFill: "#ce6844",
-    territoryLabels: {
-      textColor: "#704519",
-      hoverTextColor: "#fff4dc",
-      textSize: 12,
-      textSizeByZoom: ["interpolate", ["linear"], ["zoom"], 4, ["*", ["get", "textScale"], 5.5], 6, ["*", ["get", "textScale"], 15]],
-      show: true,
-      font: "Noto Sans Regular",
-    },
+  uiColors: {
+    surface: "#fff4dc",
+    accent: "#ce6844",
+    text: "#704519",
+    hoverText: "#fff4dc",
+    panel: "#fff4dc",
+    selection: "#ce6844",
+    background: "#83b7c1",
+    border: "#8b551d",
+    panelText: "#704519",
   },
   regions: {
     fill: "#fff4dc",

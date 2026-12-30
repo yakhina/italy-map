@@ -25,7 +25,7 @@ export function styleChanges(previous: Styles | undefined, next: Styles) {
     paint: !previous || previous.showTerritoryNames !== next.showTerritoryNames ||
       !sameToken(previous.background, next.background) ||
       !sameToken(previous.points, next.points) || !sameToken(previous.rendering, next.rendering) ||
-      !sameToken(previous.country, next.country) || !sameToken(previous.regions, next.regions) ||
+      !sameToken(previous.regions, next.regions) ||
       !sameToken(previous.provinces, next.provinces) || !sameToken(previous.comuni, next.comuni),
   };
 }

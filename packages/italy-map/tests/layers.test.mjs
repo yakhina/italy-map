@@ -2,10 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { paintLayers } from "../layers.ts";
 
-const territoryLevels = ["country", "regions", "provinces", "comuni"];
+const territoryLevels = ["regions", "provinces", "comuni"];
 const layerIds = [
-  "country-fill",
-  ...territoryLevels.slice(1).flatMap(level => [`${level}-fill`, `${level}-border`]),
+  ...territoryLevels.flatMap(level => [`${level}-fill`, `${level}-border`]),
   "regions-labels",
   "provinces-labels",
   "comuni-labels",
@@ -73,12 +72,9 @@ test("paintLayers routes each territory style to its own layers", () => {
     const selectedIds = [];
     assert.deepEqual(
       map.paint(`${level}-fill`, "fill-color"),
-      level === "country"
-        ? style.fill
-        : fillColorExpression(selectedIds, null, style.selectedFill, style.fill),
+      fillColorExpression(selectedIds, null, style.selectedFill, style.fill),
     );
     assert.equal(map.paint(`${level}-fill`, "fill-opacity"), style.fillOpacity);
-    if (level === "country") continue;
     assert.equal(map.paint(`${level}-border`, "line-color"), style.border);
     assert.equal(map.paint(`${level}-border`, "line-width"), style.borderWidth);
     assert.equal(map.paint(`${level}-border`, "line-opacity"), style.borderOpacity);

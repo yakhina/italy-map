@@ -521,7 +521,7 @@ describe("camera navigation", () => {
   test("fits Italy once when a controlled region is cleared after an outside click", async () => {
     const onRegionSelect = vi.fn();
     const padding = { top: 12, right: 24, bottom: 36, left: 48 };
-    const props = { regionSelection: undefined, selectedRegionId: "19", countryBoundsPadding: padding, onRegionSelect };
+    const props = { regionSelection: undefined, selectedRegionId: "19", boundsPadding: padding, onRegionSelect };
     const map = await mount(props);
 
     click("", null);
@@ -544,7 +544,7 @@ describe("camera navigation", () => {
       selectedTerritories: [{ level: "provinces", id: "081" }],
       selectedPointId: "station-1",
       points: [{ id: "station-1", coordinates: [13, 38] }],
-      countryBoundsPadding: 20,
+      boundsPadding: 20,
     };
     const map = await mount(props);
     controller.update({ ...props, selectedRegionId: null });
@@ -645,7 +645,7 @@ describe("map events and geography callbacks", () => {
       onVisiblePointsChange,
     });
 
-    assert.deepEqual(onTerritoriesLoad.mock.calls.map(([level]) => level).sort(), ["country", "regions"]);
+    assert.deepEqual(onTerritoriesLoad.mock.calls.map(([level]) => level).sort(), ["regions"]);
     assert.deepEqual(onVisiblePointsChange.mock.calls, [[ ["station-a", "station-b"] ]]);
 
     mocks.map.fire("moveend");
@@ -662,7 +662,7 @@ describe("map events and geography callbacks", () => {
     click("provinces-fill", hit("081"));
     await settle();
     assert.deepEqual(onTerritoriesLoad.mock.calls.map(([level]) => level).sort(), [
-      "comuni", "country", "provinces", "regions",
+      "comuni", "provinces", "regions",
     ]);
     const provinceLoad = onTerritoriesLoad.mock.calls.find(([level]) => level === "provinces");
     const communeLoad = onTerritoriesLoad.mock.calls.find(([level]) => level === "comuni");
@@ -684,7 +684,7 @@ describe("map events and geography callbacks", () => {
     assert.equal(onVisiblePointsChange.mock.calls.length, 3);
   });
 
-  test("waits for regions, requests only regions and shares one source across both fills", async () => {
+  test("waits for regions, requests only regions and draws one regional fill", async () => {
     const { mountMap } = await import("../mapLifecycle.ts");
     const onTerritoriesLoad = vi.fn();
     controller = mountMap({ clientWidth: 800, clientHeight: 600 }, mocks.setError);
@@ -697,15 +697,10 @@ describe("map events and geography callbacks", () => {
     assert.deepEqual(fetch.mock.calls.map(([url]) => url), ["/regions.geojson"]);
     await settle();
     assert.equal(map.getSource("country"), undefined);
-    assert.equal(map.getLayer("country-fill").paint["fill-antialias"], false);
-    for (const id of ["country-fill", "regions-fill", "regions-border"]) {
-      assert.equal(map.getLayer(id).source, "regions");
-    }
-    const ids = [...map.layers.keys()];
-    assert.ok(ids.indexOf("country-fill") < ids.indexOf("regions-fill"));
-    assert.deepEqual(onTerritoriesLoad.mock.calls[0], ["country", [
-      { level: "country", id: "42024856B85240378613663", label: "Nord-Ovest" },
-    ]]);
+    assert.deepEqual([...map.layers.values()].filter(layer => layer.source === "regions" && layer.type === "fill")
+      .map(layer => layer.id), ["regions-fill"]);
+    assert.equal(map.getLayer("regions-border").source, "regions");
+    assert.deepEqual(onTerritoriesLoad.mock.calls.map(([level]) => level), ["regions"]);
   });
 
   test("starts both requests in parallel and renders without waiting for Protomaps", async () => {
@@ -830,7 +825,7 @@ describe("map events and geography callbacks", () => {
   test("reveals the basemap from the custom background without fading territories", async () => {
     const map = await mount({ styles: {
       basemap: "dark", protomapsApiKey: "test-key",
-      background: { color: "#123456", opacity: 0 }, country: { fill: "#abcdef" },
+      background: { color: "#123456", opacity: 0 }, regions: { fill: "#abcdef" },
     } });
     assert.equal(map.canvas.style.backgroundColor, "#123456");
     map.isSourceLoaded = () => true;
@@ -963,16 +958,16 @@ describe("controller update behavior", () => {
     const old = vi.fn();
     const latest = vi.fn();
     controller.update({ onTerritoriesLoad: old });
-    controller.update({ countryBoundsPadding: 17, onTerritoriesLoad: latest });
+    controller.update({ boundsPadding: 17, onTerritoriesLoad: latest });
     await settle();
     assert.equal(mocks.map, null);
-    controller.update({ countryBoundsPadding: 17, onTerritoriesLoad: latest, styles: { regions: { fill: "#112233" } } });
+    controller.update({ boundsPadding: 17, onTerritoriesLoad: latest, styles: { regions: { fill: "#112233" } } });
     regions.resolve(Response.json(regionsData));
     await settle();
     assert.deepEqual(mocks.map.options.bounds, regionBounds);
     assert.equal(mocks.map.options.fitBoundsOptions.padding, 17);
     assert.equal(mocks.map.getLayer("regions-fill").paint["fill-color"].at(-1), "#112233");
-    assert.deepEqual(latest.mock.calls.map(([level]) => level), ["country", "regions"]);
+    assert.deepEqual(latest.mock.calls.map(([level]) => level), ["regions"]);
     assert.equal(old.mock.calls.length, 0);
   });
 
@@ -1020,14 +1015,14 @@ describe("controller update behavior", () => {
     mocks.hits = { "regions-fill": [hit("19")] };
     map.fire("mousemove", { point: { x: 1, y: 1 } });
     controller.update({ regionSelection: true, styles: {
-      regions: { territoryLabels: { font: "Example", textColor: "#abc" }, borderDashArray: [3, 5], borderStyle: "dashed" },
-      country: { fillOpacity: 0.4 }, points: { radius: 11 },
+      regions: { fillOpacity: 0.4, territoryLabels: { font: "Example", textColor: "#abc" }, borderDashArray: [3, 5], borderStyle: "dashed" },
+      points: { radius: 11 },
     } });
     const label = map.getLayer("regions-labels");
     assert.deepEqual(label.layout["text-font"], ["Example"]);
     assert.equal(label.paint["text-color"][1][2], "19");
     assert.equal(label.paint["text-color"].at(-1), "#abc");
-    assert.equal(map.getLayer("country-fill").paint["fill-opacity"], 0.4);
+    assert.equal(map.getLayer("regions-fill").paint["fill-opacity"], 0.4);
     assert.equal(map.getLayer("country-border"), undefined);
     assert.deepEqual(map.getLayer("regions-border").paint["line-dasharray"], [3, 5]);
     assert.equal(map.getLayer("points-visible").paint["circle-radius"], 11);
@@ -1040,7 +1035,7 @@ describe("controller update behavior", () => {
     controller.update({ interactive: false });
     assert.ok(map.dragPan.disable.mock.calls.length);
     map.dragPan.enable.mockClear();
-    controller.update({ interactive: true, styles: { attributionCompact: true }, countryBoundsPadding: 31 });
+    controller.update({ interactive: true, styles: { attributionCompact: true }, boundsPadding: 31 });
     assert.ok(map.dragPan.enable.mock.calls.length);
     assert.equal(map.controls[0].options.compact, true);
     assert.equal(map.fitBoundsCalls.at(-1).options.padding, 31);
@@ -1071,11 +1066,11 @@ describe("controller update behavior", () => {
     click("regions-fill", hit("19"));
     const styles = { basemap: "dark", protomapsApiKey: "test" };
     controller.update({ regionSelection: true, styles });
-    controller.update({ regionSelection: true, styles: { ...styles, country: { fill: "#123456" } } });
+    controller.update({ regionSelection: true, styles: { ...styles, regions: { fill: "#123456" } } });
     pending.resolve(provincesData);
     await settle();
     assert.equal(map.getSource("provinces").data.features.length, 1);
-    assert.equal(map.getLayer("country-fill").paint["fill-color"], "#123456");
+    assert.equal(map.getLayer("regions-fill").paint["fill-color"].at(-1), "#123456");
     assert.equal(map.getLayer("regions-labels").layout.visibility, "none");
     assert.ok(map.controls[0].options.customAttribution.some(value => value.includes("OpenStreetMap")));
   });
@@ -1091,10 +1086,11 @@ describe("isolated prop updates", () => {
 
   for (const [name, patch, allowed] of [
     ["equivalent objects", {}, []],
+    ["UI colors only", { styles: { ...initial.styles, uiColors: { text: "#fff" } } }, []],
     ["callback replacement", { onRegionSelect: vi.fn(), onVisiblePointsChange: vi.fn() }, []],
     ["interaction", { interactive: false }, ["disable"]],
     ["attribution", { styles: { ...initial.styles, attributionCompact: true } }, ["addControl", "removeControl", "getStyle"]],
-    ["padding", { countryBoundsPadding: 20 }, ["fitBounds", "resize"]],
+    ["padding", { boundsPadding: 20 }, ["fitBounds", "resize"]],
     ["point coordinates", { points: [{ id: "p", coordinates: [13, 42] }] }, ["setData", "project"]],
     ["region color", { styles: { ...initial.styles, regions: { ...initial.styles.regions, fill: "#123456" } } }, ["setPaintProperty", "setLayoutProperty"]],
   ]) {
@@ -1180,11 +1176,10 @@ test("cycles through all built-in themes with an active region and a mobile-size
   for (const styles of Object.values(themeStyles)) {
     controller.update({ regionSelection: true, styles: { ...styles, protomapsApiKey: "test" } });
     await settle();
-    assert.equal(map.getLayer("country-fill").source, "regions");
-    assert.equal(map.getLayer("country-fill").paint["fill-antialias"], false);
-    assert.equal(map.getLayer("country-fill").paint["fill-opacity"], styles.country.fillOpacity);
+    assert.equal(map.getLayer("country-fill"), undefined);
+    assert.equal(map.getLayer("regions-fill").source, "regions");
     assert.equal(map.getLayer("regions-fill").paint["fill-opacity"], styles.regions.fillOpacity);
-    assert.equal(map.getLayer("country-fill").paint["fill-color"], styles.country.fill);
+    assert.equal(map.getLayer("regions-fill").paint["fill-color"].at(-2), styles.regions.selectedFill);
     assert.equal(map.getLayer("regions-fill").paint["fill-color"].at(-1), styles.regions.fill);
     assert.equal(map.getLayer("regions-labels").layout.visibility, "none");
     assert.equal(map.getSource("provinces").data.features.length, 1);
@@ -1212,12 +1207,12 @@ test("detects each nested visual setting independently", async () => {
       object[key] = value;
     }
   }
-  for (const key of ["country", "regions", "provinces", "comuni", "background", "rendering", "points"]) {
+  for (const key of ["regions", "provinces", "comuni", "background", "rendering", "points"]) {
     check(next[key], key);
   }
 });
 
-test("uses a fast basemap at construction and reveals it below both fills", async () => {
+test("uses a fast basemap at construction and reveals it below the regional fill", async () => {
   const regions = Promise.withResolvers();
   fetch.mockImplementation(url => url === "/regions.geojson" ? regions.promise : Promise.resolve(Response.json({
     version: 8, sources: { tiles: { type: "vector", attribution: "Map data" } },
@@ -1238,14 +1233,14 @@ test("uses a fast basemap at construction and reveals it below both fills", asyn
   assert.equal(map.setStyleCalls.length, 0);
   const ids = [...map.layers.keys()];
   const cover = "italy-map-basemap-cover";
-  assert.ok(ids.includes(cover) && ids.indexOf(cover) < ids.indexOf("country-fill"));
-  assert.ok(ids.indexOf("country-fill") < ids.indexOf("regions-fill"));
+  assert.ok(ids.includes(cover) && ids.indexOf(cover) < ids.indexOf("regions-fill"));
+  assert.equal(map.getLayer("country-fill"), undefined);
   assert.equal(map.getLayer(cover).paint["background-opacity-transition"].duration, 200);
   map.fire("idle");
   assert.equal(map.getLayer(cover).paint["background-opacity"], 0);
 });
 
-test("does not deliver country metadata or create layers after immediate disposal", async () => {
+test("does not deliver region metadata or create layers after immediate disposal", async () => {
   const { mountMap } = await import("../mapLifecycle.ts");
   const onTerritoriesLoad = vi.fn();
   const instance = mountMap({ clientWidth: 800, clientHeight: 600 }, mocks.setError);
@@ -1288,7 +1283,7 @@ test("uses the latest props after yielding between region parsing and WebGL star
   controller.update({ regionSelection: true });
   await settle();
   assert.equal(scheduler.yield.mock.calls.length, 1);
-  controller.update({ countryBoundsPadding: 23, onTerritoriesLoad: latest });
+  controller.update({ boundsPadding: 23, onTerritoriesLoad: latest });
   assert.equal(mocks.mapInstances, 0);
   resume.resolve();
   await settle();
@@ -1310,7 +1305,7 @@ test("disposal during the startup yield prevents WebGL creation and region callb
   resume.resolve();
   await settle();
   assert.equal(mocks.mapInstances, 0);
-  assert.deepEqual(loaded.mock.calls.map(([level]) => level), ["country"]);
+  assert.equal(loaded.mock.calls.length, 0);
 });
 
 test("starts in a separate timer task when scheduler.yield is unavailable", async () => {

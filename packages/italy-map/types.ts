@@ -5,7 +5,7 @@ export interface MapPoint {
   label?: string;
   description?: string;
 }
-export type TerritoryLevel = "country" |"regions" | "provinces" | "comuni";
+export type TerritoryLevel = "regions" | "provinces" | "comuni";
 
 export interface Territory {
   level: TerritoryLevel;
@@ -47,6 +47,19 @@ export interface TerritoryStyleWithLabels extends TerritoryStyle {
   territoryLabels?: TerritoryLabelStyle;
 }
 
+/** Optional theme colors for the surrounding application UI. */
+export interface ItalyMapUIColors {
+  surface?: string;
+  accent?: string;
+  text?: string;
+  hoverText?: string;
+  panel?: string;
+  selection?: string;
+  background?: string;
+  border?: string;
+  panelText?: string;
+}
+
 export interface ItalyMapStyles {
   stylesKey?: string;
   stylesName?: string;
@@ -63,7 +76,7 @@ export interface ItalyMapStyles {
   /** Shows territory names for the active territory level. Defaults to true. */
   showTerritoryNames?: boolean;
   background?: { color?: string; opacity?: number };
-  country?: Pick<TerritoryStyleWithLabels, "fill" | "fillOpacity" | "selectedFill" | "territoryLabels">;
+  uiColors?: ItalyMapUIColors;
   regions?: TerritoryStyleWithLabels;
   provinces?: TerritoryStyleWithLabels;
   comuni?: TerritoryStyleWithLabels;
@@ -117,8 +130,8 @@ export interface ItalyMapProps {
   communeViewZoom?: TerritorySelectionZoom;
   /** Overrides the minimum camera zoom when a point is selected, including the basemap default. */
   pointSelectionMinZoom?: number;
-  /** Padding used when fitting the country or selected territory bounds. */
-  countryBoundsPadding?: number | PaddingOptions;
+  /** Padding used when fitting the map overview or selected territory bounds. */
+  boundsPadding?: number | PaddingOptions;
   autoNavigate?: boolean;
   interactive?: boolean;
 }

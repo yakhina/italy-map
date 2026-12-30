@@ -1,8 +1,7 @@
 import type { StyleSpecification } from "maplibre-gl";
 import { celesteStyles } from "./themes/celeste";
-import type { ItalyMapBasemap, ItalyMapStyles, TerritoryLabelStyle, TerritoryStyle, TerritoryStyleWithLabels } from "./types";
+import type { ItalyMapBasemap, ItalyMapStyles, TerritoryLabelStyle, TerritoryStyleWithLabels } from "./types";
 
-type ResolvedTerritoryStyle = Required<TerritoryStyle>;
 type ResolvedTerritoryLabelStyle = Required<Pick<TerritoryLabelStyle, "textColor" | "hoverTextColor" | "textSize" | "show" | "font">>
   & Pick<TerritoryLabelStyle, "textSizeByZoom">;
 type ResolvedTerritoryStyleWithLabels = Required<TerritoryStyleWithLabels>
@@ -15,7 +14,6 @@ type ResolvedStyles = {
   maplibreLogo: boolean;
   showTerritoryNames: boolean;
   background: Required<NonNullable<ItalyMapStyles["background"]>>;
-  country: Pick<ResolvedTerritoryStyleWithLabels, keyof NonNullable<ItalyMapStyles["country"]>>;
   regions: ResolvedTerritoryStyleWithLabels;
   provinces: ResolvedTerritoryStyleWithLabels;
   comuni: ResolvedTerritoryStyleWithLabels;
@@ -33,13 +31,6 @@ export function resolveStyles(styles: ItalyMapStyles = {}): ResolvedStyles {
     maplibreLogo: styles.maplibreLogo ?? false,
     showTerritoryNames: styles.showTerritoryNames ?? true,
     background: { ...celesteStyles.background, ...styles.background },
-    country: {
-      ...celesteStyles.country,
-      fill: styles.country?.fill ?? celesteStyles.country.fill,
-      fillOpacity: styles.country?.fillOpacity ?? celesteStyles.country.fillOpacity,
-      selectedFill: styles.country?.selectedFill ?? celesteStyles.country.selectedFill,
-      territoryLabels: { ...celesteStyles.country.territoryLabels, ...styles.country?.territoryLabels },
-    },
     regions: {
       ...celesteStyles.regions,
       ...styles.regions,

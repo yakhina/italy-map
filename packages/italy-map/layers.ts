@@ -7,7 +7,7 @@ import { REGION_LABEL_ANCHORS } from "./regionLabelAnchors";
 import { provinceLabelCollection } from "./provinceLabels";
 import { OPAQUE_FILL_OPACITY, REGION_LABEL_FADE_DURATION } from "./constants";
 
-export const territoryLevels = ["country", "regions", "provinces", "comuni"] as const;
+export const territoryLevels = ["regions", "provinces", "comuni"] as const;
 
 function setBorderPattern(
   map: Map,
@@ -23,8 +23,6 @@ function setBorderPattern(
 
 function createOverlays(style: ReturnType<typeof resolveStyles>): LayerSpecification[] {
   return [
-    // Avoid a second antialiased outline along shared edges of translucent regions.
-    { id: "country-fill", source: "regions", type: "fill", paint: { "fill-antialias": false } },
     { id: "regions-fill", source: "regions", type: "fill" },
     { id: "provinces-fill", source: "provinces", type: "fill" },
     { id: "comuni-fill", source: "comuni", type: "fill" },
@@ -205,11 +203,6 @@ export function paintLayers(
       style.regions.territoryLabels.textColor,
     ]);
     map.setLayoutProperty("regions-labels", "text-font", [style.regions.territoryLabels.font]);
-  }
-
-  if (map.getLayer("country-fill")) {
-    map.setPaintProperty("country-fill", "fill-color", style.country.fill);
-    map.setPaintProperty("country-fill", "fill-opacity", style.country.fillOpacity);
   }
 
   if (map.getLayer("regions-fill")) {

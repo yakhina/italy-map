@@ -68,7 +68,7 @@ const navigationCode = `<ItalyMap
   regionSelectionZoom="fitBounds"
   provinceSelectionZoom={8}
   communeViewZoom="default"
-  countryBoundsPadding={{ top: 60, right: 12, bottom: 12, left: 12 }}
+  boundsPadding={{ top: 60, right: 12, bottom: 12, left: 12 }}
 />`;
 
 const pointsCode = `const points = [
@@ -101,7 +101,7 @@ const selectionRows = [
   ["selectedTerritories", "Selected provinces and comuni for the legacy controlled API."],
   ["onRegionSelect", "Called with the selected region ID, or null when cleared."],
   ["onTerritoriesChange", "Called with the next selection and the territory changed by the click."],
-  ["onTerritoriesLoad", "Reports country metadata and the available regions, provinces, and comuni as they load."],
+  ["onTerritoriesLoad", "Reports the available regions, provinces, and comuni as they load."],
 ] as const;
 
 const apiRows = [
@@ -122,7 +122,7 @@ const apiRows = [
   ["pointSelectionMinZoom", "number", "Overrides the minimum point zoom. Defaults: 10 without basemap, 12 with basemap."],
   ["autoNavigate", "boolean", "Set false to keep the camera where it is when selection changes."],
   ["interactive", "boolean", "Set false to disable map pan and zoom gestures."],
-  ["countryBoundsPadding", "number | PaddingOptions", "Padding applied when fitting the country or selected territory bounds."],
+  ["boundsPadding", "number | PaddingOptions", "Padding applied when fitting the map overview or selected territory bounds."],
 ] as const;
 
 function CodeBlock({ children }: { children: string }) {
@@ -260,7 +260,7 @@ export function DocsPage() {
                 </tbody>
               </table>
             </div>
-            <p>Omitting a territory zoom prop also uses its default. In <code>"fitBounds"</code> mode, <code>countryBoundsPadding</code> applies to the selected territory. Multiple selected comuni are fitted together.</p>
+            <p>Omitting a territory zoom prop also uses its default. In <code>"fitBounds"</code> mode, <code>boundsPadding</code> applies to the selected territory. Multiple selected comuni are fitted together.</p>
             <CodeBlock>{navigationCode}</CodeBlock>
             <p><code>autoNavigate={"{false}"}</code> disables camera movement while preserving selection. <code>interactive={"{false}"}</code> disables pan and zoom gestures; map selection remains available.</p>
           </section>
@@ -282,9 +282,9 @@ export function DocsPage() {
               {Object.values(themeStyles).map(theme => (
                 <div className="docs-theme-card" key={theme.stylesKey}>
                   <div className="docs-theme-card__swatches" aria-hidden="true">
-                    <span style={{ background: theme.background?.color }} />
-                    <span style={{ background: theme.regions?.fill, borderColor: theme.regions?.border }} />
-                    <span style={{ background: theme.regions?.selectedFill }} />
+                    <span style={{ background: theme.uiColors.background }} />
+                    <span style={{ background: theme.uiColors.panel, borderColor: theme.uiColors.border }} />
+                    <span style={{ background: theme.uiColors.selection }} />
                   </div>
                   <strong>{theme.stylesName}</strong>
                   <code>{theme.stylesKey}</code>
@@ -305,7 +305,21 @@ const mapStyles = {
     },
   },
 };`}</CodeBlock>
-            <p>For CSS-based page styling, <code>applyTheme(themeId, element)</code> applies theme tokens as custom properties to an element.</p>
+            <p><code>regions.fillOpacity</code> applies to both the default fill and the hover or selection color. It multiplies the alpha of each color.</p>
+            <h3>Interface colors</h3>
+            <p>Use <code>uiColors</code> for the header, navigation, panels, and cards. Changing these colors leaves the map layers untouched.</p>
+            <p>Each theme provides <code>background</code>, <code>surface</code>, <code>panel</code>, <code>border</code>, <code>text</code>, <code>panelText</code>, <code>hoverText</code>, <code>accent</code>, and <code>selection</code>.</p>
+            <CodeBlock>{`import { applyTheme } from "italy-map/theme";
+import "italy-map/themes.css";
+
+applyTheme("carta", document.documentElement);`}</CodeBlock>
+            <CodeBlock>{`.site-header {
+  background: var(--italy-map-ui-colors-background);
+  color: var(--italy-map-ui-colors-text);
+}
+.site-header a:hover {
+  color: var(--italy-map-ui-colors-hover-text);
+}`}</CodeBlock>
           </section>
 
           <section className="docs-section" id="basemap">
@@ -320,7 +334,7 @@ const mapStyles = {
 
           <section className="docs-section" id="data">
             <div className="docs-section__heading"><span>07</span><h2>Data and loading</h2></div>
-            <p>The country and region fills share one GeoJSON file. Initial bounds and country metadata are bundled with the library. Applications do not need to provide their own GeoJSON for Italy's standard region → province → comune hierarchy.</p>
+            <p>One GeoJSON file supplies all 20 regions. The library includes precomputed bounds and draws a single regional fill layer. Applications do not need to provide their own GeoJSON for Italy's standard region → province → comune hierarchy.</p>
             <div className="docs-data-flow">
               <div><span>Initial load</span><strong>20 regions</strong></div>
               <i aria-hidden="true">→</i>
@@ -342,7 +356,8 @@ const mapStyles = {
             </div>
             <div className="docs-api-types">
               <span><code>Territory</code> — selected geography item</span>
-              <span><code>TerritoryLevel</code> — country, regions, provinces, comuni</span>
+              <span><code>TerritoryLevel</code> — regions, provinces, comuni</span>
+              <span><code>ItalyMapUIColors</code> — interface palette for a theme</span>
               <span><code>MapPoint</code> — map point and metadata</span>
               <span><code>ItalyMapThemeId</code> — nero, bianco, celeste, carta, notturno</span>
             </div>

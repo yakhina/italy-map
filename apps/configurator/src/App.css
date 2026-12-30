@@ -6,8 +6,8 @@
   width: 100%;
   /* height: 100dvh;
   min-height: 320px; */
-  background: var(--italy-map-background-color, #a9dcf4);
-  color: var(--italy-map-country-territory-labels-text-color, #102d61);
+  background: var(--italy-map-ui-colors-background, #a9dcf4);
+  color: var(--italy-map-ui-colors-text, #102d61);
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -17,8 +17,8 @@
   top: 0;
   flex: 0 0 auto;
   width: 100%;
-  border-bottom: 1px solid color-mix(in srgb, var(--italy-map-regions-border, #102d61) 18%, transparent);
-  background: color-mix(in srgb, var(--italy-map-background-color, #a9dcf4) 62%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--italy-map-ui-colors-border, #102d61) 18%, transparent);
+  background: color-mix(in srgb, var(--italy-map-ui-colors-background, #a9dcf4) 62%, transparent);
   -webkit-backdrop-filter: blur(16px) saturate(1.15);
   backdrop-filter: blur(16px) saturate(1.15);
 }
@@ -38,7 +38,7 @@
   flex: 0 1 auto;
   margin-right: 40px;
   color: rgb(
-    from var(--italy-map-country-selected-fill, #0877c9)
+    from var(--italy-map-ui-colors-accent, #0877c9)
     r g b / 100%
   );
   font-size: clamp(18px, 2vw, 22px);
@@ -58,7 +58,7 @@
 
 .site-nav-link {
   color: rgb(
-    from var(--italy-map-country-territory-labels-text-color, #0877c9)
+    from var(--italy-map-ui-colors-text, #0877c9)
     r g b / 100%
   );
   font-size: 15px;
@@ -68,12 +68,12 @@
 }
 
 .site-nav-link:hover {
-  color: var(--italy-map-country-territory-labels-hover-text-color, #0877c9);
+  color: var(--italy-map-ui-colors-hover-text, #0877c9);
 }
 
 .site-nav-link[aria-current="page"] {
   color: rgb(
-    from var(--italy-map-country-territory-labels-text-color, #0877c9)
+    from var(--italy-map-ui-colors-text, #0877c9)
     r g b / 100%
   );
   font-weight: 600;
@@ -114,11 +114,11 @@
   width: 120px;
   height: 38px;
   padding: 8px 36px 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--italy-map-regions-border, #102d61) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--italy-map-ui-colors-border, #102d61) 55%, transparent);
   border-radius: 9px;
-  background-color: color-mix(in srgb, var(--italy-map-background-color, #a9dcf4) 44%, transparent);
+  background-color: color-mix(in srgb, var(--italy-map-ui-colors-background, #a9dcf4) 44%, transparent);
   color: rgb(
-    from var(--italy-map-country-territory-labels-text-color, #0877c9)
+    from var(--italy-map-ui-colors-text, #0877c9)
     r g b / 100%
   );
   font: inherit;
@@ -135,7 +135,7 @@
 .theme-select:focus-visible,
 .site-nav-link:focus-visible,
 .site-logo:focus-visible {
-  outline: 2px solid var(--italy-map-regions-selected-fill, #0877c9);
+  outline: 2px solid var(--italy-map-ui-colors-selection, #0877c9);
   outline-offset: 2px;
 }
 
@@ -162,7 +162,7 @@
   opacity: 0;
   transition: flex-basis 320ms ease, opacity 220ms ease;
   background: none;
-  color: var(--territory-panel-text);
+  color: var(--italy-map-ui-colors-panel-text);
 }
 
 .territory-panel--open {
@@ -190,11 +190,11 @@
   font-size: 19px;
   font-weight: 600;
   color: rgb(
-    from var(--italy-map-country-territory-labels-text-color, #ffffff)
+    from var(--italy-map-ui-colors-text, #ffffff)
     r g b / 100%
   );
-  background: color-mix(in srgb, var(--italy-map-country-fill, #a9dcf4) 10%, transparent);
-  border: 0.5px solid color-mix(in srgb, var(--italy-map-country-fill, #a9dcf4) 80%, transparent);
+  background: color-mix(in srgb, var(--italy-map-ui-colors-surface, #a9dcf4) 10%, transparent);
+  border: 0.5px solid color-mix(in srgb, var(--italy-map-ui-colors-surface, #a9dcf4) 80%, transparent);
   -webkit-backdrop-filter: blur(16px) saturate(1.15);
   backdrop-filter: blur(16px) saturate(1.15);
 }
@@ -208,9 +208,9 @@
   padding: 8px;
   overflow: auto;
   border-radius: 10px;
-  scrollbar-color: var(--italy-map-country-fill) transparent;
-  background: color-mix(in srgb, var(--italy-map-country-fill, #a9dcf4) 10%, transparent);
-  border: 0.5px solid color-mix(in srgb, var(--italy-map-country-fill, #a9dcf4) 80%, transparent);
+  scrollbar-color: var(--italy-map-ui-colors-surface) transparent;
+  background: color-mix(in srgb, var(--italy-map-ui-colors-surface, #a9dcf4) 10%, transparent);
+  border: 0.5px solid color-mix(in srgb, var(--italy-map-ui-colors-surface, #a9dcf4) 80%, transparent);
   -webkit-backdrop-filter: blur(16px) saturate(1.15);
   backdrop-filter: blur(16px) saturate(1.15);
 }
@@ -228,7 +228,7 @@
   border-radius: 7px;
   background: transparent;
   color: rgb(
-    from var(--italy-map-country-territory-labels-text-color, #ffffff)
+    from var(--italy-map-ui-colors-text, #ffffff)
     r g b / 80%
   );
   font: inherit;
@@ -236,7 +236,7 @@
 }
 
 .territory-panel__item--selected {
-  background: color-mix(in srgb, var(--italy-map-regions-selected-fill) 82%, transparent);
+  background: color-mix(in srgb, var(--italy-map-ui-colors-selection) 82%, transparent);
 }
 
 .territory-panel__code {

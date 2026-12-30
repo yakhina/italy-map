@@ -82,7 +82,7 @@
   integrity sha512-NePcRMO/ltt1Pnytohl6pl0bd/QyRX8HbpptuDz9LK7FTsFD4lKxDMBt7di9k6IFLO0J05jO2nm7wGqIh6dRHA==
 
 "@react-italy-map/configurator@file:/Users/elena.yakhina/Documents/Work - Macbook Neo/yakhina/react-italy-map/apps/configurator":
-  version "0.0.13"
+  version "0.0.14"
   resolved "file:apps/configurator"
   dependencies:
     italy-map "file:../../packages/italy-map"
@@ -288,7 +288,7 @@ gl-matrix@^3.4.4:
   integrity sha512-latSnyDNt/8zYUB6VIJ6PCh2jBjJX6gnDsoCZ7LyW7GkqrD51EWwa9qCoGixj8YqBtETQK/xY7OmpTF8xz1DdQ==
 
 "italy-map@file:../../packages/italy-map", "italy-map@file:/Users/elena.yakhina/Documents/Work - Macbook Neo/yakhina/react-italy-map/packages/italy-map":
-  version "0.0.13"
+  version "0.0.14"
   resolved "file:packages/italy-map"
   dependencies:
     maplibre-gl "^6.19.0"

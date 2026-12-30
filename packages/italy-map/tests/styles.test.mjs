@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { defaultTerritoryStyles, resolveStyles, territoryMapStyle } from "../styles.ts";
 
-const territoryLevels = ["country", "regions", "provinces", "comuni"];
+const territoryLevels = ["regions", "provinces", "comuni"];
 
 /** Verifies that every territory level resolves to its own complete defaults. */
 test("resolveStyles returns defaults for all territory levels", () => {
@@ -17,11 +17,6 @@ test("resolveStyles returns defaults for all territory levels", () => {
 /** Verifies that each territory level keeps its own supplied paint values. */
 test("resolveStyles keeps territory style overrides independent", () => {
   const overrides = {
-    country: {
-      fill: "country-fill",
-      fillOpacity: 0.11,
-      selectedFill: "country-selected-fill",
-    },
     regions: {
       fill: "regions-fill",
       fillOpacity: 0.21,

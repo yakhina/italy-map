@@ -5,18 +5,16 @@ export const celesteStyles = {
   stylesName: "Celeste",
   basemap: "none",
   background: { color: "#a9dcf4", opacity: 1 },
-  country: {
-    fill: "#fbfdff",
-    fillOpacity: 1,
-    selectedFill: "#0877c9",
-    territoryLabels: {
-      textColor: "#102d61",
-      hoverTextColor: "#fbfdff",
-      textSize: 12,
-      textSizeByZoom: ["interpolate", ["linear"], ["zoom"], 4, ["*", ["get", "textScale"], 5.5], 6, ["*", ["get", "textScale"], 15]],
-      show: true,
-      font: "Noto Sans Regular",
-    },
+  uiColors: {
+    surface: "#fbfdff",
+    accent: "#0877c9",
+    text: "#102d61",
+    hoverText: "#fbfdff",
+    panel: "#fbfdff",
+    selection: "#0877c9",
+    background: "#a9dcf4",
+    border: "#102d61",
+    panelText: "#102d61",
   },
   regions: {
     fill: "#fbfdff",

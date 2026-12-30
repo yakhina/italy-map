@@ -51,11 +51,16 @@ test("applyTheme rejects unknown theme identifiers", () => {
   );
 });
 
-test("built-in themes keep country fill and expose borders only for administrative subdivisions", () => {
+test("built-in themes export independent interface palettes and all subdivision borders", () => {
   for (const theme of Object.values(themeStyles)) {
     const tokens = themeToCssVariables(theme);
-    assert.equal(tokens["--italy-map-country-fill"], theme.country.fill);
-    assert.equal(Object.keys(tokens).some(key => key.startsWith("--italy-map-country-border")), false);
+    assert.equal("country" in theme, false);
+    assert.equal(Object.keys(tokens).some(key => key.startsWith("--italy-map-country-")), false);
+    for (const key of ["surface", "accent", "text", "hoverText", "panel", "selection", "background", "border", "panelText"]) {
+      const suffix = key.replace(/[A-Z]/g, letter => "-" + letter.toLowerCase());
+      assert.ok(theme.uiColors[key]);
+      assert.equal(tokens[`--italy-map-ui-colors-${suffix}`], theme.uiColors[key]);
+    }
     for (const level of ["regions", "provinces", "comuni"]) {
       assert.equal(tokens[`--italy-map-${level}-border`], theme[level].border);
     }
