@@ -444,18 +444,18 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
   /** Restores sources and layers when geography and style are ready. */
   function restore() {
     if (!map || !styleReady || !props) return;
-    // The map can now become ready before the first GeoJSON response.
-    if (!geography.regions && !geographyErrors.has("regions")) return;
     restoreLayers(map, geography, validPoints(props.points), props.styles);
     syncOverlays();
   }
 
+  let readyBasemap: StyleSpecification | undefined;
   let initialStyleRequest: AbortController | undefined;
   let initialStyle: Promise<StyleSpecification | undefined> | undefined;
 
   // Fetch alongside the regions request, independently of MapLibre startup.
   function preloadBasemap(url: string | null) {
     initialStyleRequest?.abort();
+    readyBasemap = undefined;
     initialStyleRequest = undefined;
     initialStyle = undefined;
     if (!url) return;
@@ -468,6 +468,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
         if (style?.version !== 8 || !Array.isArray(style.layers) || !style.sources) {
           throw new Error("Invalid basemap style");
         }
+        if (!request.signal.aborted && !map) readyBasemap = style;
         return style;
       })
       .catch(() => undefined);
@@ -677,7 +678,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     paintOverlays();
   }
 
-  /** Applies controlled or internal selections and styles, using precomputed region bounds for immediate startup. */
+  /** Applies controlled or internal selections and styles, creating the map once the regions request settles. */
   function update(next: ItalyMapProps) {
     incomingProps = next;
     const clearingHover = next.regionSelection === false && !!(hover || hoverProvince || hoverComune);
@@ -790,11 +791,16 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
 
     reportErrors();
     if (!map) {
+      // Wait for the regional geometry, but never block the map on Protomaps.
+      if (!geography.regions && !geographyErrors.has("regions")) return;
       try {
+        loadingBasemap = Boolean(readyBasemap);
         setWorkerUrl(workerUrl);
         map = new Map({
           container,
-          style: territoryMapStyle(effectiveNext.styles),
+          style: readyBasemap
+            ? latinBasemapLabels(readyBasemap, requestedStyles.language)
+            : territoryMapStyle(effectiveNext.styles),
           bounds: countryBounds,
           fitBoundsOptions: { padding: nextPadding, absolutePadding: true },
           attributionControl: false,
@@ -806,7 +812,13 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
         return;
       }
       map.on("style.load", onStyleLoad);
-      if (initialStyle) map.on("render", onTerritoryRender);
+      if (readyBasemap) {
+        readyBasemap = undefined;
+        initialStyle = undefined;
+        initialStyleRequest = undefined;
+      } else if (initialStyle) {
+        map.on("render", onTerritoryRender);
+      }
       map.on("error", onMapError);
       map.on("click", onClick);
       map.on("mousemove", onMouseMove);
@@ -878,17 +890,16 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
       if (abort.signal.aborted) return;
       const regions = normalizeTerritories(data);
       geography.regions = regions;
+      if (incomingProps) update(incomingProps);
       props?.onTerritoriesLoad?.("regions", territoryOptions("regions", regions));
-      restore();
     },
     error => {
       if (abort.signal.aborted) return;
       const detail = error instanceof Error ? error.message : "Network error";
       geographyErrors.set("regions", `Unable to load regions: ${detail}.`);
-      reportErrors();
-      restore();
-      // A failed regions request must not leave the prefetched basemap waiting forever.
-      if (styleReady && initialStyle) void onTerritoryRender();
+      // Keep the basemap and independent point data usable on a regions failure.
+      if (incomingProps) update(incomingProps);
+      else reportErrors();
     },
   );
 

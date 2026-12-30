@@ -683,11 +683,13 @@ describe("map events and geography callbacks", () => {
     assert.equal(onVisiblePointsChange.mock.calls.length, 3);
   });
 
-  test("starts immediately, requests only regions and shares one source across both fills", async () => {
+  test("waits for regions, requests only regions and shares one source across both fills", async () => {
     const { mountMap } = await import("../mapLifecycle.ts");
     const onTerritoriesLoad = vi.fn();
     controller = mountMap({ clientWidth: 800, clientHeight: 600 }, mocks.setError);
     controller.update({ onTerritoriesLoad });
+    assert.equal(mocks.map, null);
+    await settle();
     const map = mocks.map;
     assert.deepEqual(map.options.bounds, regionBounds);
     assert.equal(map.options.maplibreLogo, false);
@@ -961,12 +963,13 @@ describe("controller update behavior", () => {
     const latest = vi.fn();
     controller.update({ onTerritoriesLoad: old });
     controller.update({ countryBoundsPadding: 17, onTerritoriesLoad: latest });
-    assert.deepEqual(mocks.map.options.bounds, regionBounds);
     await settle();
-    assert.equal(mocks.map.fitBoundsCalls.at(-1).options.padding, 17);
-    controller.update({ onTerritoriesLoad: latest, styles: { regions: { fill: "#112233" } } });
+    assert.equal(mocks.map, null);
+    controller.update({ countryBoundsPadding: 17, onTerritoriesLoad: latest, styles: { regions: { fill: "#112233" } } });
     regions.resolve(Response.json(regionsData));
     await settle();
+    assert.deepEqual(mocks.map.options.bounds, regionBounds);
+    assert.equal(mocks.map.options.fitBoundsOptions.padding, 17);
     assert.equal(mocks.map.getLayer("regions-fill").paint["fill-color"].at(-1), "#112233");
     assert.deepEqual(latest.mock.calls.map(([level]) => level), ["country", "regions"]);
     assert.equal(old.mock.calls.length, 0);
@@ -1213,20 +1216,25 @@ test("detects each nested visual setting independently", async () => {
   }
 });
 
-test("holds a fast basemap until regions render and reveals it below both fills", async () => {
+test("uses a fast basemap at construction and reveals it below both fills", async () => {
   const regions = Promise.withResolvers();
-  const original = fetch.getMockImplementation();
-  fetch.mockImplementation((url, options) => url === "/regions.geojson" ? regions.promise : original(url, options));
-  const map = await mount({ styles: { basemap: "dark", protomapsApiKey: "test" } });
-  map.isSourceLoaded = id => id === "regions";
-  map.fire("render");
-  assert.equal(map.setStyleCalls.length, 0);
-  assert.equal(map.getLayer("country-fill"), undefined);
+  fetch.mockImplementation(url => url === "/regions.geojson" ? regions.promise : Promise.resolve(Response.json({
+    version: 8, sources: { tiles: { type: "vector", attribution: "Map data" } },
+    layers: [{ id: "places", type: "symbol", layout: { "text-font": ["Noto Sans Medium"] } }],
+  })));
+  const { mountMap } = await import("../mapLifecycle.ts");
+  controller = mountMap({ clientWidth: 800, clientHeight: 600 }, mocks.setError);
+  controller.update({ styles: { basemap: "dark", protomapsApiKey: "test" } });
+  await settle();
+  assert.equal(fetch.mock.calls.length, 2);
+  assert.equal(mocks.map, null);
   regions.resolve(Response.json(regionsData));
   await settle();
+  const map = mocks.map;
+  assert.equal(map.options.style.sources.tiles.attribution, "Map data");
+  assert.deepEqual(map.options.style.layers[0].layout["text-font"], ["Noto Sans Regular"]);
   map.fire("render");
-  await settle();
-  assert.equal(map.setStyleCalls.length, 1);
+  assert.equal(map.setStyleCalls.length, 0);
   const ids = [...map.layers.keys()];
   const cover = "italy-map-basemap-cover";
   assert.ok(ids.includes(cover) && ids.indexOf(cover) < ids.indexOf("country-fill"));
@@ -1244,5 +1252,28 @@ test("does not deliver country metadata or create layers after immediate disposa
   instance.dispose();
   await settle();
   assert.equal(onTerritoriesLoad.mock.calls.length, 0);
-  assert.equal(mocks.map.layers.size, 0);
+  assert.equal(mocks.mapInstances, 0);
+});
+
+test("waits for parsed regions and ignores a replaced basemap request during startup", async () => {
+  const parsed = Promise.withResolvers();
+  const stale = Promise.withResolvers();
+  fetch.mockImplementation(url => url === "/regions.geojson"
+    ? Promise.resolve({ ok: true, json: () => parsed.promise }) : stale.promise);
+  const { mountMap } = await import("../mapLifecycle.ts");
+  controller = mountMap({ clientWidth: 800, clientHeight: 600 }, mocks.setError);
+  controller.update({ styles: { basemap: "dark", protomapsApiKey: "test" } });
+  await settle();
+  assert.equal(mocks.mapInstances, 0);
+  controller.update({ styles: { basemap: "none", background: { color: "#123456" } } });
+  assert.equal(fetch.mock.calls[1][1].signal.aborted, true);
+  stale.resolve(Response.json({ version: 8, sources: {}, layers: [] }));
+  await settle();
+  assert.equal(mocks.mapInstances, 0);
+  parsed.resolve(regionsData);
+  await settle();
+  assert.equal(mocks.mapInstances, 1);
+  assert.equal(mocks.map.options.style.layers[0].paint["background-color"], "#123456");
+  assert.equal(mocks.map.getLayer("italy-map-basemap-cover"), undefined);
+  assert.equal(fetch.mock.calls.length, 2);
 });
