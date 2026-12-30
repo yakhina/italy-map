@@ -17,11 +17,11 @@ function compile(layer) {
   return properties => result.value.evaluate({zoom: 5}, {type: 1, properties}).toString();
 }
 
-test("replaces Italic with Regular, preserves Medium and leaves route numbers alone", () => {
+test("replaces Italic and Medium with Regular and leaves route numbers alone", () => {
   const { layers } = latinBasemapLabels(style, "en");
   assert.deepEqual(layers[0], ref);
   for (const layer of layers.slice(1)) {
-    assert.deepEqual(layer.layout["text-font"], ["Noto Sans " + (layer.id === "Italic" ? "Regular" : layer.id)]);
+    assert.deepEqual(layer.layout["text-font"], ["Noto Sans Regular"]);
     const label = compile(layer);
     assert.equal(label({name: "Cefalù"}), "Cefalù");
     assert.equal(label({name: "تونس", script: "Arabic", "name:en": "Tunis"}), "Tunis");
@@ -57,5 +57,5 @@ test("reduces required font ranges on a multilingual sample", () => {
     return [...required];
   }
   assert.equal(ranges(style).length, 6);
-  assert.deepEqual(ranges(latinBasemapLabels(style, "en")), ["Noto Sans Regular:0", "Noto Sans Medium:0"]);
+  assert.deepEqual(ranges(latinBasemapLabels(style, "en")), ["Noto Sans Regular:0"]);
 });

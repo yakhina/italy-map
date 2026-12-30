@@ -21,10 +21,11 @@ const packOutput = execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore
 });
 const packedFiles = new Set(JSON.parse(packOutput)[0].files.map(file => file.path));
 
-assert.deepEqual(packageJson.files, ["dist"], "only dist should be included by the package allowlist");
+assert.deepEqual(packageJson.files, ["dist", "THIRD_PARTY_NOTICES.md"], "only dist and third-party notices should be allowlisted");
 assert.ok([...packedFiles].every(path => !/(^|\/)tests?\//.test(path)), "tests must not be packed");
 
 const requiredFiles = [
+  "THIRD_PARTY_NOTICES.md",
   "dist/italy-map.js",
   "dist/index.d.ts",
   "dist/italy-map.css",

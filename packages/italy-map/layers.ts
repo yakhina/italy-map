@@ -94,71 +94,67 @@ function createOverlays(style: ReturnType<typeof resolveStyles>): LayerSpecifica
 }
 
 
-/** Adds missing geography sources and territory, label, and point layers in drawing order. */
-export function restoreLayers(
+// A style diff can retain sources, while a full style replacement creates new ones.
+const sourceInputs = new WeakMap<GeoJSONSource, FeatureCollection | string | undefined>();
+
+function syncSource(
   map: Map,
-  geography: Partial<Record<"country" | TerritoryLevel, FeatureCollection>>,
-  points: MapPoint[],
-  styles?: ItalyMapProps["styles"],
+  id: string,
+  input: FeatureCollection | string | undefined,
+  build: () => FeatureCollection,
 ) {
-  const style = resolveStyles(styles);
-  const overlays = createOverlays(style);
-  const territorySources = territoryLevels;
-  for (const source of territorySources) {
-    const data = geography[source];
-    const existing = map.getSource<GeoJSONSource>(source);
-    if (data && !existing) map.addSource(source, { type: "geojson", data });
-    else if ((source === "provinces" || source === "comuni") && data) existing?.setData(data);
+  let source = map.getSource<GeoJSONSource>(id);
+  if (!source) {
+    map.addSource(id, { type: "geojson", data: build() });
+    source = map.getSource<GeoJSONSource>(id);
+  } else {
+    if (sourceInputs.has(source) && sourceInputs.get(source) === input) return;
+    source.setData(build());
   }
-  const regionLabelFeatures: FeatureCollection["features"] = [];
-  for (const anchor of REGION_LABEL_ANCHORS) {
-    regionLabelFeatures.push({
+  if (source) sourceInputs.set(source, input);
+}
+
+type Geography = Partial<Record<TerritoryLevel, FeatureCollection>>;
+
+/** Use immutable collection references to avoid rebuilding unchanged province labels. */
+export function syncSelectionSources(map: Map, geography: Geography) {
+  for (const id of ["provinces", "comuni"] as const) {
+    const data = geography[id];
+    if (data) syncSource(map, id, data, () => data);
+  }
+  syncSource(map, "province-label-points", geography.provinces, () => provinceLabelCollection(geography.provinces));
+}
+
+export function updatePointSource(map: Map, points: MapPoint[]) {
+  syncSource(map, "points", JSON.stringify(points), () => pointCollection(points));
+}
+
+/** Insert missing layers before their nearest existing successor in drawing order. */
+export function restoreLayers(map: Map, geography: Geography, points: MapPoint[], styles?: ItalyMapProps["styles"]) {
+  for (const id of ["country", "regions"] as const) {
+    const data = geography[id];
+    if (data && !map.getSource(id)) map.addSource(id, { type: "geojson", data });
+  }
+  if (!map.getSource("region-label-points")) {
+    const features: FeatureCollection["features"] = REGION_LABEL_ANCHORS.map(anchor => ({
       type: "Feature",
       id: `regions:${anchor.id}`,
       properties: { level: "regions", territoryId: anchor.id, label: anchor.name, rotation: anchor.rotation, textScale: anchor.textScale },
       geometry: { type: "Point", coordinates: anchor.coordinates },
-    });
+    }));
+    map.addSource("region-label-points", { type: "geojson", data: { type: "FeatureCollection", features } });
   }
-  const regionLabelData: FeatureCollection = { type: "FeatureCollection", features: regionLabelFeatures };
-  const existingRegionLabels = map.getSource<GeoJSONSource>("region-label-points");
-  if (!existingRegionLabels) map.addSource("region-label-points", { type: "geojson", data: regionLabelData });
-  else existingRegionLabels.setData(regionLabelData);
+  syncSelectionSources(map, geography);
+  updatePointSource(map, points);
 
-  const provinceLabelData = provinceLabelCollection(geography.provinces);
-  const existingProvinceLabels = map.getSource<GeoJSONSource>("province-label-points");
-  if (!existingProvinceLabels) map.addSource("province-label-points", { type: "geojson", data: provinceLabelData });
-  else existingProvinceLabels.setData(provinceLabelData);
-  if (!map.getSource("points")) {
-    map.addSource("points", { type: "geojson", data: pointCollection(points) });
+  let before: string | undefined;
+  for (const layer of createOverlays(resolveStyles(styles)).reverse()) {
+    if (!map.getLayer(layer.id)) {
+      if (!("source" in layer) || !map.getSource(String(layer.source))) continue;
+      map.addLayer(layer, before);
+    }
+    before = layer.id;
   }
-
-  for (const layer of overlays) {
-    if (!("source" in layer) || !map.getSource(String(layer.source)) || map.getLayer(layer.id)) continue;
-    map.addLayer(layer);
-  }
-
-  // Keep all Italy Map layers above the base style and in a stable order as data loads asynchronously.
-  for (const layer of overlays) {
-    if (map.getLayer(layer.id)) map.moveLayer(layer.id);
-  }
-}
-
-/** Refreshes province label anchors after a selection clears stale province geography. */
-export function updateProvinceLabelSource(
-  map: Map | undefined,
-  provinces: FeatureCollection | undefined,
-) {
-  map?.getSource<GeoJSONSource>("province-label-points")?.setData(provinceLabelCollection(provinces));
-}
-
-/** Updates the point GeoJSON source only when its serialized data changes and returns the current signature. */
-export function updatePointSource(map: Map, points: MapPoint[], previousData: string): string {
-  const data = JSON.stringify(points);
-  if (data !== previousData) {
-    const source = map.getSource<GeoJSONSource>("points");
-    source?.setData(pointCollection(points));
-  }
-  return data;
 }
 
 /** Applies overlay paint settings and reflects controlled selection and transient hover in feature state. */

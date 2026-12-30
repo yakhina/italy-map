@@ -14,12 +14,12 @@ function usesName(value: unknown): boolean {
 }
 
 // Font stacks can be literals, expressions or overrides inside format sections.
-function replaceItalic(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(replaceItalic);
+function useRegularFont(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(useRegularFont);
   if (value && typeof value === "object" && "text-font" in value) {
-    return { ...value, "text-font": replaceItalic(value["text-font"]) };
+    return { ...value, "text-font": useRegularFont(value["text-font"]) };
   }
-  return value === "Noto Sans Italic" ? "Noto Sans Regular" : value;
+  return value === "Noto Sans Italic" || value === "Noto Sans Medium" ? "Noto Sans Regular" : value;
 }
 
 export function latinBasemapLabels(style: StyleSpecification, language: "it" | "en"): StyleSpecification {
@@ -36,9 +36,9 @@ export function latinBasemapLabels(style: StyleSpecification, language: "it" | "
       const layout = { ...layer.layout };
       const field = layout["text-field"];
       if (usesName(field)) layout["text-field"] = ["to-string", name];
-      else if (Array.isArray(field)) layout["text-field"] = replaceItalic(field) as typeof field;
+      else if (Array.isArray(field)) layout["text-field"] = useRegularFont(field) as typeof field;
       if (layout["text-font"]) {
-        layout["text-font"] = replaceItalic(layout["text-font"]) as typeof layout["text-font"];
+        layout["text-font"] = useRegularFont(layout["text-font"]) as typeof layout["text-font"];
       }
       return { ...layer, layout };
     }),

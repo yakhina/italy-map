@@ -1,11 +1,11 @@
-import { AttributionControl, LngLat, LogoControl, Map, setWorkerUrl, type StyleSpecification, type MapMouseEvent, type ErrorEvent, type ExpressionSpecification, type GeoJSONSource, type PaddingOptions } from "maplibre-gl";
+import { AttributionControl, LngLat, LogoControl, Map, setWorkerUrl, type StyleSpecification, type MapMouseEvent, type ErrorEvent, type ExpressionSpecification, type PaddingOptions } from "maplibre-gl";
 import { latinBasemapLabels } from "./basemapLabels";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import countryUrl from "./assets/italy-country.geojson?url";
 import regionsUrl from "./assets/limits_IT_regions.geojson?url";
 import type { Feature, FeatureCollection } from "geojson";
 import { geometryBounds, loadGeography, normalizeTerritories, regionId } from "./geography";
-import { paintLayers, restoreLayers, updatePointSource, updateProvinceLabelSource } from "./layers";
+import { paintLayers, restoreLayers, updatePointSource, syncSelectionSources } from "./layers";
 import { validPoints } from "./points";
 import { navigationTarget, territoryNavigation, toggleTerritory } from "./selection";
 import { territoryMapStyle, resolveStyles } from "./styles";
@@ -111,7 +111,6 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
   let hover: string | null = null;
   let hoverProvince: string | null = null;
   let hoverComune: string | null = null;
-  let previousPointData = "";
   let lastNavigation = "";
   let selectingPoint = false;
   let countryFitRequestedByClick = false;
@@ -219,11 +218,11 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
   }
 
   /** Fits the country in the viewport and updates labels after the camera animation ends. */
-  function fitCountry(duration = COUNTRY_BOUNDS_FIT_DURATION, force = false) {
+  function fitCountry(duration = COUNTRY_BOUNDS_FIT_DURATION, { force = false, resize = true } = {}) {
     if (!map || !props || !countryBounds) return;
     if (hasSelection(props)) return;
 
-    map.resize();
+    if (resize) map.resize();
     const padding = countryBoundsPadding();
     const camera = map.cameraForBounds(countryBounds, { padding, absolutePadding: true });
     if (!camera || typeof camera.zoom !== "number" || !camera.center) return;
@@ -518,7 +517,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     if (loadingBasemap && map) {
       loadingBasemap = false;
       if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        // restoreLayers moves all administrative layers above this temporary background.
+        // A style diff retains the overlays. A full rebuild inserts them above the cover.
         map.addLayer({
           id: BASEMAP_COVER,
           type: "background",
@@ -527,15 +526,15 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
             "background-opacity": 1,
             "background-opacity-transition": { duration: BASEMAP_FADE_MS, delay: 0 },
           },
-        });
+        }, map.getLayer("country-fill") ? "country-fill" : undefined);
         map.on("idle", revealBasemap);
       }
     }
-    previousPointData = "";
     lastLabelTextSizes = {};
-    syncMapControls(props);
-    restore();
-    if (incomingProps) update(incomingProps);
+    if (!map || !props || !incomingProps) return;
+    // Rebuild sources and layers first. update() applies the latest props and paints once.
+    restoreLayers(map, geography, validPoints(props.points), props.styles);
+    update(incomingProps);
   }
 
   /** Surfaces MapLibre failures while keeping successfully loaded overlays available. */
@@ -704,7 +703,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     if (!map && (!props || basemapChanged)) preloadBasemap(protomapsStyleUrl(effectiveNext));
     props = effectiveNext;
     if (map?.getSource("points")) {
-      previousPointData = updatePointSource(map, validPoints(effectiveNext.points), previousPointData);
+      updatePointSource(map, validPoints(effectiveNext.points));
     }
 
     if (selectedRegionChanged) {
@@ -712,10 +711,6 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
       hoverProvince = null;
       hoverComune = null;
       geography.provinces = emptyFeatureCollection;
-      geography.comuni = emptyFeatureCollection;
-      (map?.getSource("provinces") as GeoJSONSource | undefined)?.setData(emptyFeatureCollection);
-      (map?.getSource("comuni") as GeoJSONSource | undefined)?.setData(emptyFeatureCollection);
-      updateProvinceLabelSource(map, geography.provinces);
       geographyErrors.delete("provinces");
       geographyErrors.delete("comuni");
 
@@ -742,7 +737,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
       hoverProvince = null;
       hoverComune = null;
       geography.comuni = emptyFeatureCollection;
-      (map?.getSource("comuni") as GeoJSONSource | undefined)?.setData(emptyFeatureCollection);
+      if (map && styleReady) syncSelectionSources(map, geography);
       geographyErrors.delete("comuni");
 
       const regionId = effectiveNext.selectedRegionId;
@@ -820,10 +815,10 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     if (mapAlreadyInitialized && selectionCleared) {
       lastNavigation = "";
       if (effectiveNext.autoNavigate !== false && !selectingPoint && !countryFitRequestedByClick) {
-        fitCountry(MAP_NAVIGATION_DURATION, true);
+        fitCountry(MAP_NAVIGATION_DURATION, { force: true, resize: false });
       }
     } else if (mapAlreadyInitialized && countryPaddingChanged && !hasSelection(effectiveNext)) {
-      fitCountry(COUNTRY_BOUNDS_PADDING_ANIMATION_DURATION, true);
+      fitCountry(COUNTRY_BOUNDS_PADDING_ANIMATION_DURATION, { force: true });
     }
     if (selectionChanged) countryFitRequestedByClick = false;
     syncOverlays();

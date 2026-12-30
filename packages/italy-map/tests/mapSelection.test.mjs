@@ -81,24 +81,32 @@ vi.mock("maplibre-gl", () => {
     flyTo(options) { this.flyToCalls.push(options); }
     setStyle(style, options) {
       this.setStyleCalls.push({ style, options });
-      this.sources.clear();
-      this.layers.clear();
+      if (!options.diff) {
+        this.sources.clear();
+        this.layers.clear();
+      }
       queueMicrotask(() => this.fire("style.load"));
     }
     setPaintProperty() {}
     setLayoutProperty() {}
-    moveLayer() {}
+
     addControl(control) { this.controls.push(control); }
     removeControl(control) { this.controls = this.controls.filter(item => item !== control); }
     remove() { this.removed = true; }
 
     addSource(id, spec) {
-      const source = { data: spec.data, setData(data) { this.data = data; } };
+      const source = { data: spec.data, setData: vi.fn(function (data) { this.data = data; }) };
       this.sources.set(id, source);
     }
 
     removeLayer(id) { this.layers.delete(id); }
-    addLayer(layer) { this.layers.set(layer.id, layer); }
+    addLayer(layer, before) {
+      const entries = [...this.layers];
+      const index = before ? entries.findIndex(([id]) => id === before) : entries.length;
+      assert.ok(index >= 0);
+      entries.splice(index, 0, [layer.id, layer]);
+      this.layers = new Map(entries);
+    }
 
     queryRenderedFeatures(_point, options) {
       return mocks.hits[options.layers[0]] ?? [];
@@ -124,18 +132,9 @@ vi.mock("maplibre-gl", () => {
 
 vi.mock("../assets/italy-country.geojson?url", () => ({ default: "/country.geojson" }));
 vi.mock("../assets/limits_IT_regions.geojson?url", () => ({ default: "/regions.geojson" }));
-vi.mock("../layers.ts", () => ({
+vi.mock("../layers.ts", async importOriginal => ({
+  ...await importOriginal(),
   paintLayers: vi.fn(),
-  restoreLayers(map, geography) {
-    for (const id of ["country", "regions", "provinces", "comuni", "points", "region-label-points", "province-label-points"]) {
-      if (!map.getSource(id)) map.addSource(id, { type: "geojson", data: geography[id] });
-    }
-    for (const id of ["country-fill", "regions-fill", "provinces-fill", "comuni-fill", "points-hit", "regions-labels", "provinces-labels"]) {
-      if (!map.getLayer(id)) map.addLayer({ id, type: "fill" });
-    }
-  },
-  updatePointSource: vi.fn((_map, _points, signature) => signature),
-  updateProvinceLabelSource: vi.fn(),
 }));
 vi.mock("../regionalProvinces.ts", () => ({
   loadRegionalProvinces: (...args) => mocks.loadRegionalProvinces(...args),
@@ -484,6 +483,23 @@ describe("camera navigation", () => {
     assert.equal(map.flyToCalls.length, 2);
   });
 
+  test("clearing a region skips canvas resize but a container size change still resizes", async () => {
+    const map = await mount();
+    const resize = vi.spyOn(map, "resize");
+    click("regions-fill", hit("19"));
+    await settle();
+    click("", null);
+    assert.equal(resize.mock.calls.length, 0);
+    assert.equal(map.fitBoundsCalls.length, 1);
+    assert.equal(map.fitBoundsCalls[0].options.duration, 650);
+
+    mocks.observer.callback([{ contentRect: { width: 800, height: 600 } }]);
+    mocks.observer.callback([{ contentRect: { width: 900, height: 600 } }]);
+    window.setTimeout.mock.calls.at(-1)[0]();
+    assert.equal(resize.mock.calls.length, 1);
+    assert.equal(map.fitBoundsCalls.length, 2);
+  });
+
   test("autoNavigate=false suppresses both selection navigation and the clear-selection fit", async () => {
     const map = await mount({ autoNavigate: false });
 
@@ -679,6 +695,76 @@ describe("map events and geography callbacks", () => {
     await settle();
     assert.equal(map.setStyleCalls.length, 1);
     assert.equal(fetch.mock.calls.length, 3);
+  });
+
+  test("inserts late regions in the same order as an initial full restore", async () => {
+    const { restoreLayers } = await import("../layers.ts");
+    const map = await mount();
+    const expected = [...map.layers.keys()];
+    map.layers.clear();
+    map.sources.clear();
+    const empty = { type: "FeatureCollection", features: [] };
+    const geography = { country: countryData, provinces: empty, comuni: empty };
+    restoreLayers(map, geography, []);
+    assert.equal(map.getLayer("regions-fill"), undefined);
+    restoreLayers(map, { ...geography, regions: regionsData }, []);
+    assert.deepEqual([...map.layers.keys()], expected);
+    for (const source of map.sources.values()) assert.equal(source.setData.mock.calls.length, 0);
+  });
+
+  test("updates only changed geography and clears each selection source once", async () => {
+    const map = await mount();
+    const calls = id => map.getSource(id).setData.mock.calls.length;
+    click("regions-fill", hit("19"));
+    await settle();
+    assert.equal(calls("comuni"), 0);
+    click("provinces-fill", hit("081"));
+    await settle();
+    for (const id of ["provinces", "province-label-points", "comuni"]) assert.equal(calls(id), 1);
+    click("", null);
+    for (const id of ["provinces", "province-label-points", "comuni"]) {
+      assert.equal(calls(id), 2);
+      assert.equal(map.getSource(id).data.features.length, 0);
+    }
+    assert.equal(calls("region-label-points"), 0);
+  });
+
+  test("keeps unchanged points across style diffs and initializes replacement sources", async () => {
+    const styles = { basemap: "dark", protomapsApiKey: "test-key" };
+    const points = [{ id: "station", coordinates: [12, 42] }];
+    const map = await mount({ styles, points });
+    const source = map.getSource("points");
+    map.isSourceLoaded = () => true;
+    map.fire("render");
+    await settle();
+    assert.equal(map.getSource("points"), source);
+    assert.equal([...map.layers.keys()][0], "italy-map-basemap-cover");
+    controller.update({ regionSelection: true, styles, points: structuredClone(points) });
+    for (const item of map.sources.values()) assert.equal(item.setData.mock.calls.length, 0);
+    points[0].coordinates[0] = 13;
+    controller.update({ regionSelection: true, styles, points });
+    assert.equal(source.setData.mock.calls.length, 1);
+    controller.update({ regionSelection: true, styles: { ...styles, basemap: "light" }, points });
+    await settle();
+    const replacement = map.getSource("points");
+    assert.notEqual(replacement, source);
+    assert.equal(replacement.data.features[0].geometry.coordinates[0], 13);
+    assert.equal(replacement.setData.mock.calls.length, 0);
+    assert.equal([...map.layers.keys()][0], "italy-map-basemap-cover");
+  });
+
+  test("paints once per style load, including the deferred basemap and theme switches", async () => {
+    const { paintLayers } = await import("../layers.ts");
+    paintLayers.mockClear();
+    const map = await mount({ styles: { basemap: "dark", protomapsApiKey: "test-key" } });
+    assert.equal(paintLayers.mock.calls.length, 1);
+    map.isSourceLoaded = () => true;
+    map.fire("render");
+    await settle();
+    assert.equal(paintLayers.mock.calls.length, 2);
+    controller.update({ styles: { basemap: "light", protomapsApiKey: "test-key" } });
+    await settle();
+    assert.equal(paintLayers.mock.calls.length, 3);
   });
 
   test("applies the prefetched Protomaps style after a country frame and keeps current overlays above it", async () => {
