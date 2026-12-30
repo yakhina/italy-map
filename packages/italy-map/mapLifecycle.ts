@@ -1,4 +1,4 @@
-import { AttributionControl, LngLat, LogoControl, Map, setWorkerUrl, type MapMouseEvent, type ErrorEvent, type ExpressionSpecification, type GeoJSONSource, type PaddingOptions } from "maplibre-gl";
+import { AttributionControl, LngLat, LogoControl, Map, setWorkerUrl, type StyleSpecification, type MapMouseEvent, type ErrorEvent, type ExpressionSpecification, type GeoJSONSource, type PaddingOptions } from "maplibre-gl";
 import { latinBasemapLabels } from "./basemapLabels";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import countryUrl from "./assets/italy-country.geojson?url";
@@ -442,16 +442,44 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     syncOverlays();
   }
 
-  /** Start Protomaps after the first frame with administrative geometry. */
-  function onTerritoryRender() {
+  let initialStyleRequest: AbortController | undefined;
+  let initialStyle: Promise<StyleSpecification | undefined> | undefined;
+
+  // Fetch alongside the two GeoJSON requests, independently of MapLibre startup.
+  function preloadBasemap(url: string | null) {
+    initialStyleRequest?.abort();
+    initialStyle = undefined;
+    if (!url) return;
+    const request = new AbortController();
+    initialStyleRequest = request;
+    initialStyle = fetch(url, { signal: request.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error("Unable to load basemap style");
+        const style: StyleSpecification = await response.json();
+        if (style?.version !== 8 || !Array.isArray(style.layers) || !style.sources) {
+          throw new Error("Invalid basemap style");
+        }
+        return style;
+      })
+      .catch(() => undefined);
+  }
+
+  /** Apply the prefetched style only after the administrative map has rendered. */
+  async function onTerritoryRender() {
     if (!map || !styleReady || !map.getSource("country") || !map.isSourceLoaded("country")) return;
     map.off("render", onTerritoryRender);
-    const url = protomapsStyleUrl(props);
-    if (!url) return;
-
-    // Keep the live overlays interactive while MapLibre fetches the basemap.
+    const request = initialStyleRequest;
+    const style = await initialStyle;
+    if (!request || request.signal.aborted) return;
+    initialStyle = undefined;
+    initialStyleRequest = undefined;
+    if (!style) {
+      mapError = "Unable to load the Protomaps basemap.";
+      reportErrors();
+      return;
+    }
     loadingBasemap = true;
-    map.setStyle(url, {
+    map.setStyle(style, {
       diff: true,
       transformStyle(previous, basemap) {
         const next = latinBasemapLabels(basemap, resolveStyles(props?.styles).language);
@@ -673,6 +701,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     configurationError = requestedBasemap !== "none" && !requestedStyles.protomapsApiKey?.trim()
       ? "A Protomaps API key is required when a Protomaps basemap is enabled."
       : null;
+    if (!map && (!props || basemapChanged)) preloadBasemap(protomapsStyleUrl(effectiveNext));
     props = effectiveNext;
     if (map?.getSource("points")) {
       previousPointData = updatePointSource(map, validPoints(effectiveNext.points), previousPointData);
@@ -771,6 +800,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
       syncMapControls(effectiveNext);
     }
     if (mapAlreadyInitialized && basemapChanged) {
+      preloadBasemap(null);
       map?.off("render", onTerritoryRender);
       cancelBasemapFade();
       styleReady = false;
@@ -861,6 +891,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     /** Cancels geography requests, unregisters handlers, and removes the MapLibre map. */
     dispose() {
       abort.abort();
+      initialStyleRequest?.abort();
       if (resizeFitTimer !== undefined) window.clearTimeout(resizeFitTimer);
       observer.disconnect();
       if (!map) return;

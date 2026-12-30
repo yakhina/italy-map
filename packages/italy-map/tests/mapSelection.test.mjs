@@ -226,6 +226,9 @@ beforeEach(() => {
   });
   vi.stubGlobal("fetch", vi.fn(async (url, options = {}) => {
     mocks.requestSignals.push(options.signal);
+    if (String(url).startsWith("https://api.protomaps.com/")) {
+      return Response.json({ version: 8, sources: {}, layers: [] });
+    }
     const data = String(url).includes("country") ? countryData : regionsData;
     return new Response(JSON.stringify(data), { status: 200 });
   }));
@@ -657,7 +660,28 @@ describe("map events and geography callbacks", () => {
     assert.equal(onVisiblePointsChange.mock.calls.length, 3);
   });
 
-  test("defers Protomaps until a country frame and keeps current overlays above it", async () => {
+  test("starts all three requests before country resolves and renders without waiting for Protomaps", async () => {
+    const { mountMap } = await import("../mapLifecycle.ts");
+    let finish;
+    const pending = new Promise(resolve => { finish = resolve; });
+    const original = fetch.getMockImplementation();
+    fetch.mockImplementation((url, options) => String(url).startsWith("https:") ? pending : original(url, options));
+    controller = mountMap({ clientWidth: 800, clientHeight: 600 }, mocks.setError);
+    controller.update({ styles: { basemap: "dark", protomapsApiKey: "test-key" } });
+    assert.equal(fetch.mock.calls.length, 3);
+    await settle();
+    const map = mocks.map;
+    assert.ok(map.getLayer("regions-fill"));
+    map.isSourceLoaded = () => true;
+    map.fire("render");
+    assert.equal(map.setStyleCalls.length, 0);
+    finish(Response.json({ version: 8, sources: {}, layers: [] }));
+    await settle();
+    assert.equal(map.setStyleCalls.length, 1);
+    assert.equal(fetch.mock.calls.length, 3);
+  });
+
+  test("applies the prefetched Protomaps style after a country frame and keeps current overlays above it", async () => {
     const map = await mount({ styles: { basemap: "dark", protomapsApiKey: "test-key" } });
     assert.equal(typeof map.options.style, "object");
     map.isSourceLoaded = () => false;
@@ -672,7 +696,8 @@ describe("map events and geography callbacks", () => {
     await settle();
     assert.equal(map.setStyleCalls.length, 1);
     const { style, options } = map.setStyleCalls[0];
-    assert.match(style, /styles\/v5\/dark\//);
+    assert.equal(style.version, 8);
+    assert.equal(fetch.mock.calls.filter(([url]) => /styles\/v5\/dark\//.test(url)).length, 1);
     assert.equal(options.diff, true);
     const merged = options.transformStyle(
       { sources: { regions: {} }, layers: [{ id: "map-background" }, { id: "regions-fill" }] },
