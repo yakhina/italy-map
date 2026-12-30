@@ -1,4 +1,5 @@
 import { AttributionControl, LngLat, LogoControl, Map, setWorkerUrl, type MapMouseEvent, type ErrorEvent, type ExpressionSpecification, type GeoJSONSource, type PaddingOptions } from "maplibre-gl";
+import { latinBasemapLabels } from "./basemapLabels";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import countryUrl from "./assets/italy-country.geojson?url";
 import regionsUrl from "./assets/limits_IT_regions.geojson?url";
@@ -452,7 +453,8 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     loadingBasemap = true;
     map.setStyle(url, {
       diff: true,
-      transformStyle(previous, next) {
+      transformStyle(previous, basemap) {
+        const next = latinBasemapLabels(basemap, resolveStyles(props?.styles).language);
         if (!previous) return next;
         return {
           ...next,
@@ -774,7 +776,10 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
       styleReady = false;
       const url = protomapsStyleUrl(effectiveNext);
       loadingBasemap = Boolean(url);
-      map?.setStyle(url ?? territoryMapStyle(effectiveNext.styles), { diff: false });
+      map?.setStyle(url ?? territoryMapStyle(effectiveNext.styles), {
+        diff: false,
+        transformStyle: url ? (_, style) => latinBasemapLabels(style, requestedStyles.language) : undefined,
+      });
     }
     if (map) {
       const color = requestedStyles.background.color;

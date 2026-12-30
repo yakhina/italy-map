@@ -27,18 +27,30 @@ function containsVertex(grid, a, b, c) {
   return false;
 }
 
+// Measure the turn in a local metric plane. Reversing a shared edge gives the same cut.
+function cornerCut(prev, p, next) {
+  const scale = Math.cos(p.y * Math.PI / 180);
+  const ax = (p.x - prev.x) * scale, ay = p.y - prev.y;
+  const bx = (next.x - p.x) * scale, by = next.y - p.y;
+  const turn = Math.atan2(Math.abs(ax * by - ay * bx), ax * bx + ay * by) * 180 / Math.PI;
+  if (turn <= 10) return 0;
+  if (turn < 30 || turn > 90) return 0.125;
+  return 0.25;
+}
+
 // One Chaikin pass. Keep junctions fixed and cut shared corners identically in either direction.
 function smoothRing(nodes, grid) {
   const points = [];
   nodes.forEach((p, i) => {
     const prev = nodes[(i + nodes.length - 1) % nodes.length];
     const next = nodes[(i + 1) % nodes.length];
-    if (p.neighbors.size !== 2 || containsVertex(grid, prev, p, next)) {
+    const cut = p.neighbors.size === 2 ? cornerCut(prev, p, next) : 0;
+    if (!cut || containsVertex(grid, prev, p, next)) {
       points.push([p.x, p.y]);
       return;
     }
     for (const q of [prev, next]) {
-      points.push([round((3 * p.x + q.x) / 4), round((3 * p.y + q.y) / 4)]);
+      points.push([round(p.x + cut * (q.x - p.x)), round(p.y + cut * (q.y - p.y))]);
     }
   });
   return points;
