@@ -101,7 +101,7 @@ const selectionRows = [
   ["selectedTerritories", "Selected provinces and comuni for the legacy controlled API."],
   ["onRegionSelect", "Called with the selected region ID, or null when cleared."],
   ["onTerritoriesChange", "Called with the next selection and the territory changed by the click."],
-  ["onTerritoriesLoad", "Called when country, region, province, or comune data becomes available."],
+  ["onTerritoriesLoad", "Reports country metadata and the available regions, provinces, and comuni as they load."],
 ] as const;
 
 const apiRows = [
@@ -291,7 +291,7 @@ export function DocsPage() {
                 </div>
               ))}
             </div>
-            <p>Change colors, fill opacity, borders, labels, or point appearance by spreading a theme and overriding only the values you need.</p>
+            <p>Spread a theme to customize fills, labels, and points. You can set borders separately for regions, provinces, and comuni.</p>
             <CodeBlock>{`import { cartaStyles } from "italy-map";
 
 const mapStyles = {
@@ -320,9 +320,9 @@ const mapStyles = {
 
           <section className="docs-section" id="data">
             <div className="docs-section__heading"><span>07</span><h2>Data and loading</h2></div>
-            <p>The package includes the runtime geography files. Applications do not need to provide their own GeoJSON for Italy's standard region → province → comune hierarchy.</p>
+            <p>The country and region fills share one GeoJSON file. Initial bounds and country metadata are bundled with the library. Applications do not need to provide their own GeoJSON for Italy's standard region → province → comune hierarchy.</p>
             <div className="docs-data-flow">
-              <div><span>Initial load</span><strong>Country + regions</strong></div>
+              <div><span>Initial load</span><strong>20 regions</strong></div>
               <i aria-hidden="true">→</i>
               <div><span>Select a region</span><strong>That region's provinces</strong></div>
               <i aria-hidden="true">→</i>

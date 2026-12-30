@@ -50,3 +50,14 @@ test("applyTheme rejects unknown theme identifiers", () => {
     /Unknown Italy Map theme: unknown/,
   );
 });
+
+test("built-in themes keep country fill and expose borders only for administrative subdivisions", () => {
+  for (const theme of Object.values(themeStyles)) {
+    const tokens = themeToCssVariables(theme);
+    assert.equal(tokens["--italy-map-country-fill"], theme.country.fill);
+    assert.equal(Object.keys(tokens).some(key => key.startsWith("--italy-map-country-border")), false);
+    for (const level of ["regions", "provinces", "comuni"]) {
+      assert.equal(tokens[`--italy-map-${level}-border`], theme[level].border);
+    }
+  }
+});

@@ -1,7 +1,7 @@
 import { AttributionControl, LngLat, LogoControl, Map, setWorkerUrl, type StyleSpecification, type MapMouseEvent, type ErrorEvent, type ExpressionSpecification, type PaddingOptions } from "maplibre-gl";
 import { latinBasemapLabels } from "./basemapLabels";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import countryUrl from "./assets/italy-country.geojson?url";
+import { regionBounds as countryBounds } from "./assets/generated/regionBounds";
 import regionsUrl from "./assets/limits_IT_regions.geojson?url";
 import type { Feature, FeatureCollection } from "geojson";
 import { geometryBounds, loadGeography, normalizeTerritories } from "./geography";
@@ -112,7 +112,6 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
   let selectingPoint = false;
   let countryFitRequestedByClick = false;
   let lastVisiblePointIdsSignature: string | null = null;
-  let countryBounds: [number, number, number, number] | undefined;
   let regionLabelsFadePending = false;
   let resizeFitTimer: number | undefined;
   let previousContainerSize: [number, number] | undefined;
@@ -216,7 +215,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
 
   /** Fits the country in the viewport and updates labels after the camera animation ends. */
   function fitCountry(duration = COUNTRY_BOUNDS_FIT_DURATION, { force = false, resize = true } = {}) {
-    if (!map || !props || !countryBounds) return;
+    if (!map || !props) return;
     if (hasSelection(props)) return;
 
     if (resize) map.resize();
@@ -445,19 +444,19 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
   /** Restores sources and layers when geography and style are ready. */
   function restore() {
     if (!map || !styleReady || !props) return;
+    // The map can now become ready before the first GeoJSON response.
+    if (!geography.regions && !geographyErrors.has("regions")) return;
     restoreLayers(map, geography, validPoints(props.points), props.styles);
     syncOverlays();
   }
 
-  let readyBasemap: StyleSpecification | undefined;
   let initialStyleRequest: AbortController | undefined;
   let initialStyle: Promise<StyleSpecification | undefined> | undefined;
 
-  // Fetch alongside the two GeoJSON requests, independently of MapLibre startup.
+  // Fetch alongside the regions request, independently of MapLibre startup.
   function preloadBasemap(url: string | null) {
     initialStyleRequest?.abort();
     initialStyleRequest = undefined;
-    readyBasemap = undefined;
     initialStyle = undefined;
     if (!url) return;
     const request = new AbortController();
@@ -469,7 +468,6 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
         if (style?.version !== 8 || !Array.isArray(style.layers) || !style.sources) {
           throw new Error("Invalid basemap style");
         }
-        if (!request.signal.aborted && !map) readyBasemap = style;
         return style;
       })
       .catch(() => undefined);
@@ -477,7 +475,8 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
 
   /** A slow basemap must not delay the first administrative frame. */
   async function onTerritoryRender() {
-    if (!map || !styleReady || !map.getSource("country") || !map.isSourceLoaded("country")) return;
+    if (!map || !styleReady) return;
+    if (!geographyErrors.has("regions") && (!map.getSource("regions") || !map.isSourceLoaded("regions"))) return;
     map.off("render", onTerritoryRender);
     const request = initialStyleRequest;
     const style = await initialStyle;
@@ -619,7 +618,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
       props.onRegionSelect?.(id);
     } else if (props.selectedRegionId || props.selectedTerritories?.length) {
       if (props.regionSelection !== true && props.autoNavigate !== false && !props.selectedPointId
-        && countryBounds && !countryFitRequestedByClick) {
+        && !countryFitRequestedByClick) {
         countryFitRequestedByClick = true;
         const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches
           ? NO_ANIMATION_DURATION
@@ -678,7 +677,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
     paintOverlays();
   }
 
-  /** Applies controlled or internal selections and styles, creating the map once country bounds are ready. */
+  /** Applies controlled or internal selections and styles, using precomputed region bounds for immediate startup. */
   function update(next: ItalyMapProps) {
     incomingProps = next;
     const clearingHover = next.regionSelection === false && !!(hover || hoverProvince || hoverComune);
@@ -789,19 +788,13 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
       }
     }
 
-    if (!countryBounds) return;
     reportErrors();
     if (!map) {
       try {
-        // Use the parsed style immediately when available, without awaiting the network.
-        const style = readyBasemap
-          ? latinBasemapLabels(readyBasemap, requestedStyles.language)
-          : territoryMapStyle(effectiveNext.styles);
-        loadingBasemap = Boolean(readyBasemap);
         setWorkerUrl(workerUrl);
         map = new Map({
           container,
-          style,
+          style: territoryMapStyle(effectiveNext.styles),
           bounds: countryBounds,
           fitBoundsOptions: { padding: nextPadding, absolutePadding: true },
           attributionControl: false,
@@ -813,13 +806,7 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
         return;
       }
       map.on("style.load", onStyleLoad);
-      if (readyBasemap) {
-        readyBasemap = undefined;
-        initialStyle = undefined;
-        initialStyleRequest = undefined;
-      } else if (initialStyle) {
-        map.on("render", onTerritoryRender);
-      }
+      if (initialStyle) map.on("render", onTerritoryRender);
       map.on("error", onMapError);
       map.on("click", onClick);
       map.on("mousemove", onMouseMove);
@@ -878,45 +865,32 @@ export function mountMap(container: HTMLElement, setError: (error: string | null
   });
   observer.observe(container);
 
-  const geographyFiles = [
-    ["country", countryUrl],
-    ["regions", regionsUrl],
-  ]
-  for (const file of geographyFiles) {
-    const source  = file[0] as TerritoryLevel;
-    const url  = file[1] as string;
-    void loadGeography(url, abort.signal).then(
-      /** Adds each available source independently of the other requests. */
-      data => {
-        if (abort.signal.aborted) return;
-        const collection = normalizeTerritories(data);
-        geography[source] = collection;
-        if (props?.onTerritoriesLoad) {
-          props.onTerritoriesLoad(source, territoryOptions(source, collection));
-        }
-        if (source === "country" && props) {
-          const bbox = collection.bbox;
-          if (bbox?.length === 4 && bbox.every(Number.isFinite)) {
-            countryBounds = bbox as [number, number, number, number];
-            if (incomingProps) update(incomingProps);
-          } else {
-            geographyErrors.set("country", "Unable to initialize the map: country GeoJSON must include a 2D bbox.");
-            reportErrors();
-          }
-          return;
-        }
-        restore();
-      },
-      /** Reports a failed source while allowing other requests to finish. */
-      error => {
-        if (abort.signal.aborted) return;
-        const detail = error instanceof Error ? error.message : "Network error";
-        geographyErrors.set(source, `Unable to load ${source}: ${detail}.`);
-        reportErrors();
-        syncOverlays();
-      },
-    );
-  }
+  // Preserve the published country callback without shipping a second geometry.
+  queueMicrotask(() => {
+    if (abort.signal.aborted) return;
+    props?.onTerritoriesLoad?.("country", [{
+      level: "country", id: "42024856B85240378613663", label: "Nord-Ovest",
+    }]);
+  });
+
+  void loadGeography(regionsUrl, abort.signal).then(
+    data => {
+      if (abort.signal.aborted) return;
+      const regions = normalizeTerritories(data);
+      geography.regions = regions;
+      props?.onTerritoriesLoad?.("regions", territoryOptions("regions", regions));
+      restore();
+    },
+    error => {
+      if (abort.signal.aborted) return;
+      const detail = error instanceof Error ? error.message : "Network error";
+      geographyErrors.set("regions", `Unable to load regions: ${detail}.`);
+      reportErrors();
+      restore();
+      // A failed regions request must not leave the prefetched basemap waiting forever.
+      if (styleReady && initialStyle) void onTerritoryRender();
+    },
+  );
 
   return {
     update,

@@ -63,7 +63,7 @@ export interface ItalyMapStyles {
   /** Shows territory names for the active territory level. Defaults to true. */
   showTerritoryNames?: boolean;
   background?: { color?: string; opacity?: number };
-  country?: TerritoryStyleWithLabels;
+  country?: Pick<TerritoryStyleWithLabels, "fill" | "fillOpacity" | "selectedFill" | "territoryLabels">;
   regions?: TerritoryStyleWithLabels;
   provinces?: TerritoryStyleWithLabels;
   comuni?: TerritoryStyleWithLabels;

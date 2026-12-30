@@ -145,3 +145,12 @@ test("loadGeography rejects HTTP errors and invalid GeoJSON payloads", async () 
     );
   }
 });
+
+test("precomputed bounds match the packaged overview of all 20 regions", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { regionBounds } = await import("../assets/generated/regionBounds.ts");
+  const file = new URL("../assets/generated/limits_IT_regions.geojson", import.meta.url);
+  const regions = JSON.parse(await readFile(file, "utf8"));
+  assert.equal(regions.features.length, 20);
+  assert.deepEqual(regionBounds, regions.bbox);
+});

@@ -25,10 +25,15 @@ async function writeCollections(directory, source, groups, fileName) {
 
 await rm(generatedRoot, { recursive: true, force: true });
 await mkdir(generatedRoot, { recursive: true });
-for (const name of ["italy-country.geojson", "limits_IT_regions.geojson"]) {
-  const source = await readFeatureCollection(join(assetsRoot, name));
-  await writeFile(join(generatedRoot, name), JSON.stringify(simplifyOverview(source)));
+const regionsFile = "limits_IT_regions.geojson";
+const regions = simplifyOverview(await readFeatureCollection(join(assetsRoot, regionsFile)));
+const { bbox } = regions;
+if (bbox.length !== 4 || !bbox.every(Number.isFinite) || bbox[0] >= bbox[2] || bbox[1] >= bbox[3]) {
+  throw new Error("Expected valid bounds for the simplified regions.");
 }
+await writeFile(join(generatedRoot, regionsFile), JSON.stringify(regions));
+await writeFile(join(generatedRoot, "regionBounds.ts"),
+  `export const regionBounds: [number, number, number, number] = ${JSON.stringify(bbox)};\n`);
 
 const provinceSource = await readFeatureCollection(join(assetsRoot, "limits_IT_provinces.geojson"));
 const provincesByRegion = new Map();

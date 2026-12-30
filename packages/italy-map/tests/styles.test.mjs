@@ -21,11 +21,6 @@ test("resolveStyles keeps territory style overrides independent", () => {
       fill: "country-fill",
       fillOpacity: 0.11,
       selectedFill: "country-selected-fill",
-      border: "country-border",
-      borderWidth: 1.1,
-      borderStyle: "solid",
-      borderDashArray: [1, 2],
-      borderOpacity: 0.12,
     },
     regions: {
       fill: "regions-fill",

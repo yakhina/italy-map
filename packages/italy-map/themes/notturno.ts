@@ -9,11 +9,6 @@ export const notturnoStyles = {
     fill: "rgba(83, 158, 252, 0.35)",
     fillOpacity: 0.2,
     selectedFill: "rgba(182, 68, 243, 0.35)",
-    border: "rgba(182, 68, 243, 0.6)",
-    borderWidth: 0,
-    borderStyle: "solid",
-    borderDashArray: [2, 2],
-    borderOpacity: 1,
     territoryLabels: {
       textColor: "#d5d5d5",
       hoverTextColor: "#e669ff",

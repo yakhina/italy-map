@@ -23,11 +23,11 @@ function setBorderPattern(
 
 function createOverlays(style: ReturnType<typeof resolveStyles>): LayerSpecification[] {
   return [
-    { id: "country-fill", source: "country", type: "fill" },
+    // Avoid a second antialiased outline along shared edges of translucent regions.
+    { id: "country-fill", source: "regions", type: "fill", paint: { "fill-antialias": false } },
     { id: "regions-fill", source: "regions", type: "fill" },
     { id: "provinces-fill", source: "provinces", type: "fill" },
     { id: "comuni-fill", source: "comuni", type: "fill" },
-    { id: "country-border", source: "country", type: "line" },
     { id: "comuni-border", source: "comuni", type: "line" },
     { id: "provinces-border", source: "provinces", type: "line" },
     { id: "regions-border", source: "regions", type: "line" },
@@ -131,9 +131,8 @@ export function updatePointSource(map: Map, points: MapPoint[]) {
 
 /** Insert missing layers before their nearest existing successor in drawing order. */
 export function restoreLayers(map: Map, geography: Geography, points: MapPoint[], styles?: ItalyMapProps["styles"]) {
-  for (const id of ["country", "regions"] as const) {
-    const data = geography[id];
-    if (data && !map.getSource(id)) map.addSource(id, { type: "geojson", data });
+  if (geography.regions && !map.getSource("regions")) {
+    map.addSource("regions", { type: "geojson", data: geography.regions });
   }
   if (!map.getSource("region-label-points")) {
     const features: FeatureCollection["features"] = REGION_LABEL_ANCHORS.map(anchor => ({
@@ -211,10 +210,6 @@ export function paintLayers(
   if (map.getLayer("country-fill")) {
     map.setPaintProperty("country-fill", "fill-color", style.country.fill);
     map.setPaintProperty("country-fill", "fill-opacity", style.country.fillOpacity);
-    map.setPaintProperty("country-border", "line-color", style.country.border);
-    map.setPaintProperty("country-border", "line-opacity", style.country.borderOpacity);
-    map.setPaintProperty("country-border", "line-width", Math.max(style.rendering.minStyleValue, style.country.borderWidth));
-    setBorderPattern(map, "country-border", style.country);
   }
 
   if (map.getLayer("regions-fill")) {

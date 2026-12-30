@@ -24,6 +24,9 @@ const packedFiles = new Set(JSON.parse(packOutput)[0].files.map(file => file.pat
 assert.deepEqual(packageJson.files, ["dist", "THIRD_PARTY_NOTICES.md"], "only dist and third-party notices should be allowlisted");
 assert.ok([...packedFiles].every(path => !/(^|\/)tests?\//.test(path)), "tests must not be packed");
 
+assert.ok(![...packedFiles].some(path => path.endsWith("italy-country.geojson")));
+assert.doesNotMatch(readFileSync(join(packageRoot, "dist/italy-map.js"), "utf8"), /italy-country\.geojson/);
+
 const requiredFiles = [
   "THIRD_PARTY_NOTICES.md",
   "dist/italy-map.js",
@@ -32,7 +35,6 @@ const requiredFiles = [
   "dist/themes.css",
   "dist/theme.js",
   "dist/themes/theme.d.ts",
-  "dist/assets/italy-country.geojson",
   "dist/assets/limits_IT_regions.geojson",
 ];
 for (const path of requiredFiles) {

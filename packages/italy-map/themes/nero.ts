@@ -9,11 +9,6 @@ export const neroStyles = {
     fill: "rgba(216, 216, 216, 0.2)",
     fillOpacity: 0.2,
     selectedFill: "rgba(216, 224, 229, 0.2)",
-    border: "#aeb4b9",
-    borderWidth: 0,
-    borderStyle: "solid",
-    borderDashArray: [2, 2],
-    borderOpacity: 1,
     territoryLabels: {
       textColor: "#d8dde1",
       hoverTextColor: "#24272a",

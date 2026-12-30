@@ -15,7 +15,7 @@ type ResolvedStyles = {
   maplibreLogo: boolean;
   showTerritoryNames: boolean;
   background: Required<NonNullable<ItalyMapStyles["background"]>>;
-  country: ResolvedTerritoryStyleWithLabels;
+  country: Pick<ResolvedTerritoryStyleWithLabels, keyof NonNullable<ItalyMapStyles["country"]>>;
   regions: ResolvedTerritoryStyleWithLabels;
   provinces: ResolvedTerritoryStyleWithLabels;
   comuni: ResolvedTerritoryStyleWithLabels;
@@ -35,7 +35,9 @@ export function resolveStyles(styles: ItalyMapStyles = {}): ResolvedStyles {
     background: { ...celesteStyles.background, ...styles.background },
     country: {
       ...celesteStyles.country,
-      ...styles.country,
+      fill: styles.country?.fill ?? celesteStyles.country.fill,
+      fillOpacity: styles.country?.fillOpacity ?? celesteStyles.country.fillOpacity,
+      selectedFill: styles.country?.selectedFill ?? celesteStyles.country.selectedFill,
       territoryLabels: { ...celesteStyles.country.territoryLabels, ...styles.country?.territoryLabels },
     },
     regions: {

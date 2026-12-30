@@ -4,7 +4,8 @@ import { paintLayers } from "../layers.ts";
 
 const territoryLevels = ["country", "regions", "provinces", "comuni"];
 const layerIds = [
-  ...territoryLevels.flatMap(level => [`${level}-fill`, `${level}-border`]),
+  "country-fill",
+  ...territoryLevels.slice(1).flatMap(level => [`${level}-fill`, `${level}-border`]),
   "regions-labels",
   "provinces-labels",
   "comuni-labels",
@@ -77,6 +78,7 @@ test("paintLayers routes each territory style to its own layers", () => {
         : fillColorExpression(selectedIds, null, style.selectedFill, style.fill),
     );
     assert.equal(map.paint(`${level}-fill`, "fill-opacity"), style.fillOpacity);
+    if (level === "country") continue;
     assert.equal(map.paint(`${level}-border`, "line-color"), style.border);
     assert.equal(map.paint(`${level}-border`, "line-width"), style.borderWidth);
     assert.equal(map.paint(`${level}-border`, "line-opacity"), style.borderOpacity);

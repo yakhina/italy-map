@@ -9,11 +9,6 @@ export const cartaStyles = {
     fill: "#fff4dc",
     fillOpacity: 1,
     selectedFill: "#ce6844",
-    border: "#8b551d",
-    borderWidth: 0,
-    borderStyle: "solid",
-    borderDashArray: [2, 2],
-    borderOpacity: 1,
     territoryLabels: {
       textColor: "#704519",
       hoverTextColor: "#fff4dc",

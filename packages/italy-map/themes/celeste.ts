@@ -9,11 +9,6 @@ export const celesteStyles = {
     fill: "#fbfdff",
     fillOpacity: 1,
     selectedFill: "#0877c9",
-    border: "#102d61",
-    borderWidth: 0,
-    borderStyle: "solid",
-    borderDashArray: [2, 2],
-    borderOpacity: 1,
     territoryLabels: {
       textColor: "#102d61",
       hoverTextColor: "#fbfdff",

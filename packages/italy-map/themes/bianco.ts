@@ -9,11 +9,6 @@ export const biancoStyles = {
     fill: "#ffffff",
     fillOpacity: 0.2,
     selectedFill: "rgba(77, 77, 77, 0.2)",
-    border: "#555b60",
-    borderWidth: 0,
-    borderStyle: "solid",
-    borderDashArray: [2, 2],
-    borderOpacity: 1,
     territoryLabels: {
       textColor: "#31373c",
       hoverTextColor: "#31373c",

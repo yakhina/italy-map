@@ -185,7 +185,7 @@ Available flavors are `none`, `light`, `dark`, `white`, `grayscale`, and `black`
 
 ## Geography data
 
-The package includes Italy's country, 20 regions, provinces, and comuni. Detailed geography is loaded on demand and cached; applications do not need to provide GeoJSON for the standard hierarchy.
+The initial map loads one GeoJSON file containing Italy's 20 regions. The country fill shares their geometry. The initial bounds and country metadata for `onTerritoriesLoad` are bundled with the library. Detailed geography is loaded on demand and cached; applications do not need to provide GeoJSON for the standard hierarchy.
 
 The library code is licensed under MIT. The bundled administrative boundary data is a separate work derived from ISTAT data and distributed under CC BY 4.0. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for attribution and source details.
 
